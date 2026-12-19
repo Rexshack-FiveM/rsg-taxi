@@ -1,0 +1,59 @@
+# rsg-taxi documentation
+
+> **For FiveM for GTA V Enhanced only.**
+
+## Overview
+An AI taxi service. The player books from the Taxi app in rsg-phone, a driver NPC in a taxi drives to them, picks them up and drives them to the chosen destination. The server owns the money and the booking; the client only drives the vehicle.
+
+## Requirements
+rsg-core, rsg-inventory (phone item check). rsg-phone for the Taxi app and the mailed receipt (the receipt is skipped when rsg-phone is not running).
+
+## How a ride works
+1. **Choose a destination.** The booking screen offers the pause map (waypoint), the player's existing waypoint, or `Config.Destinations`. The spot is snapped to the nearest road (refused when none is within `MaxRoadGap`).
+2. **Quote.** The server works out the fare from the player's real position: `(base + perKm * km) * class multiplier`, limited to `min..max`. `km` is the straight line distance times `routeFactor`.
+3. **Request.** The server checks the phone item, that the player is alive and on foot, the distance (`MinDistance` to `MaxDistance`), that one account can pay the fare and the booking cooldown. Only one booking per player.
+4. **Pickup.** A taxi spawns on a road `SpawnDistance` away and drives to the player (it follows if the player moves). It honks on arrival and waits `BoardTimeout` seconds. Nothing is charged until the player is in the taxi.
+5. **Board.** When the player sits in the taxi the server takes the fare from the first account in `PayFrom` that can pay all of it.
+6. **Trip.** The driver drives to the destination (route shown on the map). The trip ends within `ArriveStop` metres of it and the player is let out.
+7. **Finish.** The driver leaves and the taxi is removed once it is out of sight. A completed ride mails a receipt.
+
+## Refunds
+When a ride ends before the destination (player gets out, taxi breaks down or is stuck, player cancels, server limit) the server refunds `fare * remaining distance / total distance` to the account it came from. The remaining distance is measured from where the player actually is, so a client cannot claim a refund for a ride it has already had. A player within `ArriveRadius` of the destination gets no refund. Set `RefundUnused = false` to turn refunds off.
+
+## Configuration
+`shared/config.lua`:
+| Option | Purpose |
+|---|---|
+| `Command`, `CancelCommand` | Optional command that opens the booking screen; command that cancels the ride |
+| `Item`, `RequireItem` | Phone item needed (checked on the server) |
+| `SendReceipt` | Mail a receipt through rsg-phone |
+| `Pricing` | `base`, `perKm`, `min`, `max`, `routeFactor` |
+| `MinDistance`, `MaxDistance`, `MaxRoadGap` | Distance limits in metres |
+| `PayFrom`, `RefundUnused`, `ArriveRadius` | Payment accounts (in order), refunds, completion radius |
+| `RequestCooldown` | Milliseconds between bookings |
+| `Classes` | Ride types: locale key `label`, vehicle `model`, `multiplier`, driver ped models |
+| `SpawnDistance`, `DriveSpeed`, `DrivingStyle` | Where the taxi appears and how it drives |
+| `ArrivalDistance`, `ArriveStop` | Metres from the player / destination that count as arrived |
+| `PickupTimeout`, `BoardTimeout`, `MaxRideSeconds`, `StuckSeconds` | Time limits in seconds |
+| `Blip` | Taxi blip sprite and colour |
+| `Destinations` | Quick destinations in the booking screen |
+
+## Client exports
+`Open()`, `Close()`, `IsRiding()`. Event `rsg-taxi:client:open` also opens the booking screen.
+
+## Server exports
+`IsRiding(src)`: true while the player has a booking.
+
+## Commands
+`/canceltaxi` cancels the current ride. `Config.Command` (off by default) opens the booking screen.
+
+## Database
+None. Nothing to import.
+
+## Security
+The destination, ride type and money are checked on the server for every request: the phone item, state of the player, distance, funds, cooldown and one booking at a time. The pickup position is read on the server, the fare is taken on the server and refunds are worked out from the player's server-side position. The client chooses a preset by number, never a price. Callbacks are rate limited by rsg-core.
+
+## Notes
+- The pause map must be reachable for "Choose on map"; the other two ways work without it.
+- Vehicles and drivers are created by the player's game, so a taxi can only exist while that player is connected; it is removed on logout and when the resource stops.
+- Languages: en, de, el, es, fr, ja, nl, pl, pt-br, ro.

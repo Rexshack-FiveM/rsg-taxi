@@ -1,0 +1,175 @@
+local core = exports['rsg-core']
+local rides, stamps = {}, {} -- src -> ride; src -> last booking time (cleared on logout: Enhanced reuses server IDs)
+
+local function fail(err) return { ok = false, err = err } end
+local function player(src) return core:GetPlayerData(src) end
+
+local function hasPhone(src)
+    if not Config.RequireItem then return true end
+    local ok, count = pcall(function() return exports['rsg-inventory']:GetItemCount(src, Config.Item) end)
+    return ok and (count or 0) > 0
+end
+
+-- Returns the player data, or nil and an error key.
+local function ctx(src)
+    local d = player(src)
+    if not d then return nil, 'err_invalid' end
+    if d.metadata.dead then return nil, 'err_dead' end
+    if not hasPhone(src) then return nil, 'no_phone' end
+    return d
+end
+
+local function validPoint(x, y)
+    return type(x) == 'number' and type(y) == 'number' and x == x and y == y and math.abs(x) < 10000 and math.abs(y) < 10000
+end
+
+local function ready(src, ms)
+    local now = GetGameTimer()
+    if stamps[src] and now - stamps[src] < ms then return false end
+    stamps[src] = now
+    return true
+end
+
+-- Works out the distance and fare for a ride from where the player stands. Returns a table, or nil and an error key.
+local function plan(src, x, y, classIndex)
+    local d, err = ctx(src)
+    if not d then return nil, err end
+    if not validPoint(x, y) then return nil, 'err_invalid' end
+    local class = Config.Classes[math.tointeger(classIndex) or 0]
+    if not class then return nil, 'err_invalid' end
+    local ped = GetPlayerPed(src)
+    if not ped or ped == 0 then return nil, 'err_invalid' end
+    local c = GetEntityCoords(ped)
+    local dist = #(vector2(c.x, c.y) - vector2(x, y))
+    if dist < Config.MinDistance then return nil, 'err_too_close' end
+    if dist > Config.MaxDistance then return nil, 'err_too_far' end
+    local p = Config.Pricing
+    local km = dist * p.routeFactor / 1000.0
+    local fare = math.ceil((p.base + p.perKm * km) * class.multiplier)
+    fare = math.max(p.min, math.min(p.max, fare))
+    return { data = d, dist = dist, km = km, fare = fare }
+end
+
+local function affordable(d, fare)
+    for _, account in ipairs(Config.PayFrom) do
+        if (d.money[account] or 0) >= fare then return true end
+    end
+    return false
+end
+
+-- Takes the fare from the first account that can pay all of it. Returns the account, or nil.
+local function charge(src, d, fare)
+    for _, account in ipairs(Config.PayFrom) do
+        if (d.money[account] or 0) >= fare and core:RemoveMoney(src, account, fare) then return account end
+    end
+end
+
+-- Ends a ride. The unused share of a paid fare goes back to the account it came from, worked out from
+-- where the player really is, so a client cannot claim a refund for a ride it has already had.
+local function settle(src, reason)
+    local r = rides[src]
+    if not r then return fail('err_no_ride') end
+    rides[src] = nil
+    local refund, completed = 0, false
+    if r.state == 'trip' and r.paid > 0 then
+        local ped = GetPlayerPed(src)
+        if ped and ped ~= 0 then
+            local c = GetEntityCoords(ped)
+            local remaining = #(vector2(c.x, c.y) - vector2(r.x, r.y))
+            if remaining <= Config.ArriveRadius then
+                completed = true
+            elseif Config.RefundUnused then
+                local share = math.min(1.0, remaining / math.max(r.total, 1.0))
+                refund = math.floor(r.paid * share)
+                if refund > 0 and not core:AddMoney(src, r.account, refund) then refund = 0 end
+            end
+        end
+    end
+    if completed and Config.SendReceipt then
+        pcall(function()
+            exports['rsg-phone']:SendMail(src, L('receipt_sender'), L('receipt_subject'), L('receipt_body', ('%.1f'):format(r.km), r.paid))
+        end)
+    end
+    return { ok = true, refund = refund, completed = completed, reason = reason }
+end
+
+-- Used when the server ends a ride by itself: the client is told so it can clean up.
+local function ended(src, reason)
+    local res = settle(src, reason)
+    if res.ok then TriggerClientEvent('rsg-taxi:client:ended', src, reason, res.refund, res.completed) end
+end
+
+---------------------------------------------------------------- callbacks
+Callback.register('status', function(src)
+    local d, err = ctx(src)
+    if not d then return fail(err) end
+    local r = rides[src]
+    return { ok = true, ride = r and r.state or nil }
+end)
+
+Callback.register('quote', function(src, x, y, classIndex)
+    local p, err = plan(src, x, y, classIndex)
+    if not p then return fail(err) end
+    return { ok = true, fare = p.fare, km = p.km }
+end)
+
+Callback.register('request', function(src, x, y, classIndex)
+    if rides[src] then return fail('err_active') end
+    local p, err = plan(src, x, y, classIndex)
+    if not p then return fail(err) end
+    local vehicle = GetVehiclePedIsIn(GetPlayerPed(src), false)
+    if vehicle and vehicle ~= 0 then return fail('err_in_vehicle') end
+    if not affordable(p.data, p.fare) then return fail('err_funds') end
+    if not ready(src, Config.RequestCooldown) then return fail('err_cooldown') end
+    rides[src] = { state = 'pickup', x = x, y = y, total = p.dist, km = p.km, fare = p.fare, paid = 0, created = os.time() }
+    return { ok = true, fare = p.fare }
+end)
+
+-- The client calls this when the player is sitting in the taxi. The fare is taken here.
+Callback.register('board', function(src)
+    local r = rides[src]
+    if not r or r.state ~= 'pickup' then return fail('err_no_ride') end
+    local d = player(src)
+    if not d then rides[src] = nil return fail('err_invalid') end
+    local account = charge(src, d, r.fare)
+    if not account then
+        rides[src] = nil
+        return fail('err_funds')
+    end
+    r.state, r.paid, r.account = 'trip', r.fare, account
+    return { ok = true, fare = r.fare }
+end)
+
+Callback.register('finish', function(src, reason)
+    if type(reason) ~= 'string' then reason = 'cancelled' end
+    return settle(src, reason:sub(1, 20))
+end)
+
+---------------------------------------------------------------- housekeeping
+CreateThread(function()
+    while true do
+        Wait(5000)
+        local now = os.time()
+        for src, r in pairs(rides) do
+            local d = player(src)
+            if not d then
+                rides[src] = nil
+            elseif d.metadata.dead then
+                ended(src, 'died')
+            elseif now - r.created > Config.MaxRideSeconds or (r.state == 'pickup' and now - r.created > Config.PickupTimeout + 30) then
+                ended(src, 'timeout')
+            end
+        end
+    end
+end)
+
+AddEventHandler('rsg-core:server:playerUnloaded', function(src)
+    settle(src, 'logout')
+    stamps[src] = nil
+end)
+
+AddEventHandler('playerDropped', function()
+    rides[source], stamps[source] = nil, nil
+end)
+
+exports('IsRiding', function(src) return rides[src] ~= nil end)

@@ -1,0 +1,28 @@
+# rsg-taxi
+
+> **For FiveM for GTA V Enhanced only.** Not tested on a live server.
+
+Book an AI-driven taxi from the phone and ride to a destination you choose on the map.
+
+- Open the **Taxi** app in rsg-phone (the app only shows while rsg-taxi is running).
+- Choose the destination: **Choose on map** opens the pause map (place a waypoint, close the map), **Use my map waypoint** takes the waypoint you already have, or pick one of the **popular destinations**.
+- Pick a ride type (Standard or Limousine), check the fare, press **Request taxi**.
+- A taxi with a driver spawns on a road nearby and drives to you. Get in, and the fare is paid (cash first, then bank). The driver takes you to the destination and stops there.
+- If you get out early or the taxi breaks down, the unused share of the fare is refunded. A receipt is mailed to your phone when the ride is completed.
+
+## Install
+1. Requires rsg-core and rsg-inventory. rsg-phone is needed for the Taxi app and the receipt. Add `ensure rsg-taxi` to server.cfg after them.
+2. No database tables and nothing to import.
+3. rsg-phone in this framework already has the Taxi app. If you use another copy of rsg-phone, its `client/main.lua`, `html/app.js` and locales need the same small change.
+
+## Use
+- Phone > **Taxi**. Cancel from the same screen, or with `/canceltaxi`.
+- Optional: set `Config.Command = 'taxi'` to open the booking screen with a command too (the phone item is still needed).
+
+Settings: `shared/config.lua` (prices, ride types, destinations, driver behaviour). Language: `setr rsg_locale "en"`.
+
+See DOCS.md for details.
+
+## Support
+- https://buymeacoffee.com/rexshack
+- https://rexshack.tebex.store

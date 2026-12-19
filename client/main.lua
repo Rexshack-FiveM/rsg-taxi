@@ -1,0 +1,395 @@
+local labels = LocaleTable()
+local player = GetResourceState('rsg-core') == 'started' and exports['rsg-core']:GetPlayerData() or nil
+local isOpen = false
+local dest = nil -- { x, y, z, label }: the road spot the taxi drives to
+local ride = nil -- the ride this client is running
+local open, close
+
+AddEventHandler('rsg-core:client:dataChanged', function(data) player = data end)
+
+local function notify(msg) exports['rsg-core']:Notify(msg) end
+
+-- Why a ride ended -> the message shown.
+local reasonText = {
+    arrived = 'trip_arrived', cancelled = 'trip_cancelled', exited = 'trip_cancelled', timeout = 'taxi_timeout',
+    noshow = 'taxi_left', hijack = 'taxi_hijack', wrecked = 'trip_stuck', stuck = 'trip_stuck', failed = 'err_spawn',
+}
+
+local function endNotice(reason, refund, completed)
+    if completed then notify(L('trip_arrived'))
+    elseif reasonText[reason] then notify(L(reasonText[reason])) end
+    if (refund or 0) > 0 then notify(L('trip_refund', refund)) end
+end
+
+---------------------------------------------------------------- helpers
+local function loadModel(name)
+    local model = joaat(name)
+    if not IsModelInCdimage(model) then return nil end
+    RequestModel(model)
+    local timeout = GetGameTimer() + 5000
+    while not HasModelLoaded(model) and GetGameTimer() < timeout do Wait(0) end
+    return HasModelLoaded(model) and model or nil
+end
+
+local function placeName(x, y, z)
+    local street = GetStreetNameFromHashKey((GetStreetNameAtCoord(x, y, z)))
+    local zone = GetLabelText(GetNameOfZone(x, y, z))
+    if street == '' or street == 'NULL' then street = nil end
+    if zone == '' or zone == 'NULL' then zone = nil end
+    if street and zone then return street .. ', ' .. zone end
+    return street or zone or ('%.0f, %.0f'):format(x, y)
+end
+
+local function roadNear(x, y, z)
+    local found, pos = GetClosestVehicleNode(x, y, z, 1, 3.0, 0)
+    if found then return pos end
+end
+
+-- The map gives no height, so the nearest road is tried at several heights and the closest one wins.
+local function snapToRoad(x, y)
+    local best, bestGap
+    for _, z in ipairs({ 0.0, 40.0, 100.0, 250.0, 500.0, 800.0 }) do
+        local pos = roadNear(x, y, z)
+        if pos then
+            local gap = #(vector2(pos.x, pos.y) - vector2(x, y))
+            if not bestGap or gap < bestGap then best, bestGap = pos, gap end
+        end
+    end
+    return best, bestGap
+end
+
+local function setDest(x, y, label)
+    local node, gap = snapToRoad(x, y)
+    if not node then notify(L('err_no_road')) return false end
+    if gap > Config.MaxRoadGap then notify(L('err_no_road')) return false end
+    dest = { x = node.x, y = node.y, z = node.z, label = label or placeName(node.x, node.y, node.z) }
+    return true
+end
+
+local function findSpawn(origin)
+    local range = Config.SpawnDistance
+    for _ = 1, 15 do
+        local angle, dist = math.random() * 2 * math.pi, range.min + math.random() * (range.max - range.min)
+        local found, pos, heading = GetClosestVehicleNodeWithHeading(origin.x + math.cos(angle) * dist, origin.y + math.sin(angle) * dist, origin.z, 1, 3.0, 0)
+        if found then
+            local gap = #(pos - origin)
+            if gap > range.min * 0.6 and gap < range.max * 1.6 then return pos, heading end
+        end
+    end
+end
+
+local function removeEntity(entity)
+    if entity and DoesEntityExist(entity) then
+        SetEntityAsMissionEntity(entity, true, true)
+        DeleteEntity(entity)
+    end
+end
+
+---------------------------------------------------------------- the ride
+local function runRide(classIndex, fare, target)
+    local class = Config.Classes[classIndex]
+    local me = { state = 'pickup', fare = fare, label = target.label, cancel = false }
+    ride = me
+    local veh, driver, blip, routeBlip
+
+    -- Sends the driver away (once the player is out) and removes the blips.
+    local function cleanup()
+        if blip and DoesBlipExist(blip) then RemoveBlip(blip) end
+        if routeBlip and DoesBlipExist(routeBlip) then RemoveBlip(routeBlip) end
+        local v, dr = veh, driver
+        if ride == me then ride = nil end
+        if not v or not DoesEntityExist(v) then return removeEntity(dr) end
+        if IsPedInVehicle(PlayerPedId(), v, false) then TaskLeaveVehicle(PlayerPedId(), v, 0) end
+        CreateThread(function()
+            local wait = GetGameTimer() + 8000
+            while DoesEntityExist(v) and IsPedInVehicle(PlayerPedId(), v, false) and GetGameTimer() < wait do Wait(250) end
+            if DoesEntityExist(v) then
+                SetVehicleHandbrake(v, false)
+                SetTaxiLights(v, false)
+                if dr and DoesEntityExist(dr) then
+                    ClearPedTasks(dr)
+                    TaskVehicleDriveWander(dr, v, 15.0, Config.DrivingStyle)
+                end
+            end
+            local limit = GetGameTimer() + 90000
+            while DoesEntityExist(v) and GetGameTimer() < limit
+                and (#(GetEntityCoords(v) - GetEntityCoords(PlayerPedId())) < 150.0 or GetVehicleNumberOfPassengers(v) > 0) do Wait(1000) end
+            removeEntity(dr)
+            removeEntity(v)
+        end)
+    end
+
+    -- Asks the server to settle the ride, tells the player how it ended, then cleans up.
+    local function finish(reason)
+        local res
+        if not me.serverEnded then res = Callback.await('finish', reason) end
+        if res and res.ok then endNotice(reason, res.refund, res.completed) end
+        cleanup()
+    end
+
+    -- Returns true when the ride must stop; the reason has already been dealt with.
+    local function mustStop()
+        if me.serverEnded then cleanup() return true end
+        if me.cancel then finish('cancelled') return true end
+        if IsEntityDead(PlayerPedId()) then finish('died') return true end
+        if not DoesEntityExist(veh) or not IsVehicleDriveable(veh, false) or IsEntityDead(driver) then finish('wrecked') return true end
+        return false
+    end
+
+    -- Spawn the taxi on a road nearby.
+    local origin = GetEntityCoords(PlayerPedId())
+    local spawn, heading = findSpawn(origin)
+    local vehModel = spawn and loadModel(class.model)
+    local pedModel = vehModel and loadModel(class.drivers[math.random(#class.drivers)])
+    if not vehModel or not pedModel then return finish('failed') end
+    veh = CreateVehicle(vehModel, spawn.x, spawn.y, spawn.z, heading, true, true)
+    if not veh or veh == 0 then return finish('failed') end
+    SetEntityAsMissionEntity(veh, true, true)
+    SetVehicleOnGroundProperly(veh)
+    SetVehicleDoorsLocked(veh, 1)
+    SetVehicleEngineOn(veh, true, true, false)
+    SetTaxiLights(veh, true)
+    driver = CreatePedInsideVehicle(veh, 26, pedModel, -1, true, true)
+    SetEntityAsMissionEntity(driver, true, true)
+    SetBlockingOfNonTemporaryEvents(driver, true)
+    SetPedFleeAttributes(driver, 0, false)
+    SetPedCanBeDraggedOut(driver, false)
+    SetDriverAbility(driver, 1.0)
+    SetDriverAggressiveness(driver, 0.0)
+    SetPedKeepTask(driver, true)
+    SetModelAsNoLongerNeeded(vehModel)
+    SetModelAsNoLongerNeeded(pedModel)
+    me.veh = veh
+    me.driver = driver
+
+    blip = AddBlipForEntity(veh)
+    SetBlipSprite(blip, Config.Blip.sprite)
+    SetBlipColour(blip, Config.Blip.color)
+    SetBlipAsShortRange(blip, false)
+    BeginTextCommandSetBlipName('STRING')
+    AddTextComponentSubstringPlayerName(L('blip_taxi'))
+    EndTextCommandSetBlipName(blip)
+    notify(L('taxi_requested'))
+
+    -- Drive to the player.
+    local pickup = roadNear(origin.x, origin.y, origin.z) or origin
+    local function toPickup()
+        ClearPedTasks(driver)
+        TaskVehicleDriveToCoordLongrange(driver, veh, pickup.x, pickup.y, pickup.z, Config.DriveSpeed, Config.DrivingStyle, 5.0)
+    end
+    toPickup()
+    local deadline = GetGameTimer() + Config.PickupTimeout * 1000
+    local stuck, tries = 0, 0
+    while true do
+        Wait(500)
+        if mustStop() then return end
+        if GetGameTimer() > deadline then return finish('timeout') end
+        local pp, vc = GetEntityCoords(PlayerPedId()), GetEntityCoords(veh)
+        local gap = #(vc - pp)
+        if gap < Config.ArrivalDistance or (#(vc - pickup) < 8.0 and GetEntitySpeed(veh) < 1.0 and gap < 45.0) then break end
+        if #(pp - pickup) > 50.0 then
+            pickup = roadNear(pp.x, pp.y, pp.z) or pp
+            toPickup()
+        end
+        if GetEntitySpeed(veh) < 0.6 then stuck = stuck + 0.5 else stuck = 0 end
+        if stuck > Config.StuckSeconds then
+            stuck, tries = 0, tries + 1
+            if tries > 3 then return finish('timeout') end
+            toPickup()
+        end
+    end
+
+    -- Wait for the player to get in.
+    me.state = 'waiting'
+    TaskVehicleTempAction(driver, veh, 27, 30000)
+    local halt = GetGameTimer() + 4000
+    while GetEntitySpeed(veh) > 1.5 and GetGameTimer() < halt do Wait(100) end
+    SetVehicleHandbrake(veh, true)
+    StartVehicleHorn(veh, 800, joaat('HELDDOWN'), false)
+    notify(L('taxi_arrived'))
+    local boardBy = GetGameTimer() + Config.BoardTimeout * 1000
+    while true do
+        Wait(300)
+        if mustStop() then return end
+        if IsPedInVehicle(PlayerPedId(), veh, false) then
+            if GetPedInVehicleSeat(veh, -1) ~= driver then return finish('hijack') end
+            local res = Callback.await('board')
+            if not res or not res.ok then
+                if res and res.err == 'err_funds' then me.serverEnded = true end
+                notify(L((res and res.err) or 'err_generic'))
+                return finish('exited')
+            end
+            break
+        elseif GetGameTimer() > boardBy then
+            return finish('noshow')
+        end
+    end
+
+    -- Drive to the destination.
+    me.state = 'trip'
+    SetVehicleHandbrake(veh, false)
+    notify(L('trip_started', fare))
+    routeBlip = AddBlipForCoord(target.x, target.y, target.z)
+    SetBlipSprite(routeBlip, 1)
+    SetBlipColour(routeBlip, Config.Blip.color)
+    SetBlipRoute(routeBlip, true)
+    local function toDestination()
+        ClearPedTasks(driver)
+        TaskVehicleDriveToCoordLongrange(driver, veh, target.x, target.y, target.z, Config.DriveSpeed, Config.DrivingStyle, 10.0)
+    end
+    toDestination()
+    local out
+    stuck, tries, out = 0, 0, 0
+    while true do
+        Wait(500)
+        if mustStop() then return end
+        if IsPedInVehicle(PlayerPedId(), veh, false) then out = 0 else out = out + 1 end
+        if out > 6 then return finish('exited') end
+        local vc = GetEntityCoords(veh)
+        if #(vector2(vc.x, vc.y) - vector2(target.x, target.y)) < Config.ArriveStop then break end
+        if GetEntitySpeed(veh) < 0.6 then stuck = stuck + 0.5 else stuck = 0 end
+        if stuck > Config.StuckSeconds then
+            stuck, tries = 0, tries + 1
+            if tries > 2 then return finish('stuck') end
+            toDestination()
+        end
+    end
+
+    -- Arrived: stop, let the player out, settle.
+    TaskVehicleTempAction(driver, veh, 27, 5000)
+    halt = GetGameTimer() + 5000
+    while GetEntitySpeed(veh) > 1.0 and GetGameTimer() < halt do Wait(100) end
+    if routeBlip and DoesBlipExist(routeBlip) then RemoveBlip(routeBlip) routeBlip = nil end
+    TaskLeaveVehicle(PlayerPedId(), veh, 0)
+    Wait(1500)
+    finish('arrived')
+end
+
+-- The server ended the ride by itself (death, time limit, logout).
+RegisterNetEvent('rsg-taxi:client:ended', function(reason, refund, completed)
+    if not ride then return end
+    ride.serverEnded = true
+    endNotice(reason, refund, completed)
+end)
+
+---------------------------------------------------------------- booking screen
+local function destInfo() return dest and { label = dest.label } or nil end
+
+local function readWaypoint()
+    local blip = GetFirstBlipInfoId(8) -- 8 is the map waypoint
+    if not DoesBlipExist(blip) then return false end
+    local c = GetBlipInfoIdCoord(blip)
+    return setDest(c.x, c.y)
+end
+
+-- Opens the pause map so the player can place a waypoint, then comes back to the booking screen.
+local function pickOnMap()
+    close()
+    Wait(100)
+    ActivateFrontendMenu(joaat('FE_MENU_VERSION_MP_PAUSE'), false, -1)
+    Wait(200)
+    PauseMenuceptionGoDeeper(0)
+    notify(L('map_hint'))
+    local limit = GetGameTimer() + 3000
+    while not IsPauseMenuActive() and GetGameTimer() < limit do Wait(50) end
+    while IsPauseMenuActive() do Wait(100) end
+    Wait(200)
+    readWaypoint()
+    open()
+end
+
+open = function()
+    if isOpen or not player then return end
+    if player.metadata.dead or IsPauseMenuActive() or not IsScreenFadedIn() then return end
+    local status = Callback.await('status')
+    if not status or not status.ok then return notify(L((status and status.err) or 'err_generic')) end
+    -- The server still holds a ride this client no longer runs (script restarted): clear it.
+    if status.ride and not ride then Callback.await('finish', 'cancelled') end
+    isOpen = true
+    SetNuiFocus(true, true)
+    local c = GetEntityCoords(PlayerPedId())
+    local classes = {}
+    for i, class in ipairs(Config.Classes) do classes[i] = { label = L(class.label), multiplier = class.multiplier } end
+    local destinations = {}
+    for i, d in ipairs(Config.Destinations) do destinations[i] = d.label end
+    SendNUIMessage({
+        action = 'open', labels = labels, classes = classes, destinations = destinations,
+        pickup = placeName(c.x, c.y, c.z), dest = destInfo(),
+        ride = ride and { state = ride.state, label = ride.label, fare = ride.fare } or nil,
+    })
+end
+
+close = function()
+    if not isOpen then return end
+    isOpen = false
+    SetNuiFocus(false, false)
+    SendNUIMessage({ action = 'hide' })
+end
+
+exports('Open', open)
+exports('Close', close)
+exports('IsRiding', function() return ride ~= nil end)
+RegisterNetEvent('rsg-taxi:client:open', open)
+
+if Config.Command then RegisterCommand(Config.Command, function() if isOpen then close() else open() end end, false) end
+if Config.CancelCommand then
+    RegisterCommand(Config.CancelCommand, function()
+        if ride then ride.cancel = true else notify(L('err_no_ride')) end
+    end, false)
+end
+
+RegisterNUICallback('close', function(_, cb)
+    close()
+    cb({})
+end)
+
+RegisterNUICallback('preset', function(data, cb)
+    local preset = Config.Destinations[math.tointeger(data and data.index) or 0]
+    if not preset then return cb({ ok = false }) end
+    cb({ ok = setDest(preset.coords.x, preset.coords.y, preset.label), dest = destInfo() })
+end)
+
+RegisterNUICallback('waypoint', function(_, cb)
+    if not DoesBlipExist(GetFirstBlipInfoId(8)) then
+        notify(L('no_waypoint'))
+        return cb({ ok = false })
+    end
+    cb({ ok = readWaypoint(), dest = destInfo() })
+end)
+
+RegisterNUICallback('pickMap', function(_, cb)
+    cb({})
+    CreateThread(pickOnMap)
+end)
+
+RegisterNUICallback('quote', function(data, cb)
+    if not dest then return cb({ ok = false, err = 'err_invalid' }) end
+    cb(Callback.await('quote', dest.x, dest.y, data and data.class) or { ok = false, err = 'err_generic' })
+end)
+
+RegisterNUICallback('request', function(data, cb)
+    local classIndex = math.tointeger(data and data.class)
+    if ride then return cb({ ok = false, err = 'err_active' }) end
+    if not dest or not classIndex then return cb({ ok = false, err = 'err_invalid' }) end
+    local target = { x = dest.x, y = dest.y, z = dest.z, label = dest.label }
+    local res = Callback.await('request', target.x, target.y, classIndex)
+    if not res or not res.ok then return cb(res or { ok = false, err = 'err_generic' }) end
+    cb({ ok = true })
+    close()
+    CreateThread(function() runRide(classIndex, res.fare, target) end)
+end)
+
+RegisterNUICallback('cancel', function(_, cb)
+    if ride then ride.cancel = true end
+    close()
+    cb({})
+end)
+
+AddEventHandler('onResourceStop', function(res)
+    if res ~= GetCurrentResourceName() then return end
+    if isOpen then SetNuiFocus(false, false) end
+    if ride then
+        removeEntity(ride.driver)
+        removeEntity(ride.veh)
+    end
+end)
