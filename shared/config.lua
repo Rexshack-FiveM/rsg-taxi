@@ -54,3 +54,6 @@ Config.Destinations = {
     { label = 'Sandy Shores', coords = vector3(1961.0, 3740.0, 32.3) },
     { label = 'Paleto Bay', coords = vector3(-278.0, 6230.0, 31.5) },
 }
+
+-- Discord log (rsg-core webhook channel "taxi"): one entry for each paid ride, when it ends.
+Config.LogRides = true

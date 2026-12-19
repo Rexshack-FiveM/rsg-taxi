@@ -85,6 +85,11 @@ local function settle(src, reason)
             end
         end
     end
+    if Config.LogRides and r.state == 'trip' and r.paid > 0 then
+        core:Log('taxi', 'ride', { src = src, title = completed and 'Taxi ride completed' or 'Taxi ride ended early', level = completed and 'success' or 'info', fields = {
+            { name = 'Distance', value = ('%.1f km'):format(r.km) }, { name = 'Fare paid', value = '$' .. r.paid }, { name = 'Refund', value = '$' .. refund },
+            { name = 'Paid from', value = tostring(r.account) }, { name = 'End', value = tostring(reason) } } })
+    end
     if completed and Config.SendReceipt then
         pcall(function()
             exports['rsg-phone']:SendMail(src, L('receipt_sender'), L('receipt_subject'), L('receipt_body', ('%.1f'):format(r.km), r.paid))

@@ -57,3 +57,8 @@ The destination, ride type and money are checked on the server for every request
 - The pause map must be reachable for "Choose on map"; the other two ways work without it.
 - Vehicles and drivers are created by the player's game, so a taxi can only exist while that player is connected; it is removed on logout and when the resource stops.
 - Languages: en, de, el, es, fr, ja, nl, pl, pt-br, ro.
+
+## Discord log
+Uses the shared webhook system of rsg-core, channel `taxi`. Set `set rsg_webhook_taxi "https://discord.com/api/webhooks/..."` (or the default `set rsg_webhook`) in server.cfg. Nothing is sent until a webhook is set.
+Each paid ride when it ends: distance, fare, refund, account and how it ended. Turn it off with `Config.LogRides = false`.
+Entries are embeds with the player, character, job, Discord mention, license and position. Use `/webhooktest taxi` to check it. See the rsg-core DOCS.md for every option.
