@@ -46,7 +46,7 @@ local function plan(src, x, y, classIndex)
     local p = Config.Pricing
     local km = dist * p.routeFactor / 1000.0
     local fare = math.ceil((p.base + p.perKm * km) * class.multiplier)
-    fare = math.max(p.min, math.min(p.max, fare))
+    fare = Economy.Price('fare', math.max(p.min, math.min(p.max, fare)))
     return { data = d, dist = dist, km = km, fare = fare }
 end
 
@@ -60,7 +60,7 @@ end
 -- Takes the fare from the first account that can pay all of it. Returns the account, or nil.
 local function charge(src, d, fare)
     for _, account in ipairs(Config.PayFrom) do
-        if (d.money[account] or 0) >= fare and core:RemoveMoney(src, account, fare) then return account end
+        if (d.money[account] or 0) >= fare and core:RemoveMoney(src, account, fare, 'fare:taxi') then return account end
     end
 end
 
@@ -81,7 +81,7 @@ local function settle(src, reason)
             elseif Config.RefundUnused then
                 local share = math.min(1.0, remaining / math.max(r.total, 1.0))
                 refund = math.floor(r.paid * share)
-                if refund > 0 and not core:AddMoney(src, r.account, refund) then refund = 0 end
+                if refund > 0 and not core:AddMoney(src, r.account, refund, 'refund:taxi') then refund = 0 end
             end
         end
     end
