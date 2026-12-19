@@ -34,6 +34,7 @@
   "err_spawn": "Nu s-a putut trimite un taxi. Încearcă din nou",
   "taxi_requested": "Taxi comandat. Este pe drum",
   "taxi_arrived": "Taxiul tău a ajuns. Urcă!",
+  "press_to_enter": "Apasă ~INPUT_PICKUP~ pentru a urca în taxi",
   "taxi_left": "Taxiul a plecat fără tine",
   "taxi_timeout": "Taxiul nu a putut ajunge la tine. Comanda a fost anulată",
   "taxi_hijack": "Nu poți conduce taxiul. Cursa a fost anulată",

@@ -34,6 +34,7 @@
   "err_spawn": "Não foi possível enviar um táxi. Tente novamente",
   "taxi_requested": "Táxi chamado. Ele está a caminho",
   "taxi_arrived": "Seu táxi chegou. Entre!",
+  "press_to_enter": "Pressione ~INPUT_PICKUP~ para entrar no táxi",
   "taxi_left": "O táxi foi embora sem você",
   "taxi_timeout": "O táxi não conseguiu chegar até você. Chamada cancelada",
   "taxi_hijack": "Você não pode dirigir o táxi. Corrida cancelada",

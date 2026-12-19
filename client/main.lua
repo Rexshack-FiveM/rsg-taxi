@@ -78,6 +78,14 @@ local function findSpawn(origin)
     end
 end
 
+-- Spawning the driver can lock the doors again, so this is called after it and while the taxi waits.
+local function unlock(veh)
+    SetVehicleDoorsLocked(veh, 1)
+    SetVehicleDoorsLockedForAllPlayers(veh, false)
+    SetVehicleDoorsLockedForPlayer(veh, PlayerId(), false)
+    SetVehicleNeedsToBeHotwired(veh, false)
+end
+
 local function removeEntity(entity)
     if entity and DoesEntityExist(entity) then
         SetEntityAsMissionEntity(entity, true, true)
@@ -146,7 +154,6 @@ local function runRide(classIndex, fare, target)
     if not veh or veh == 0 then return finish('failed') end
     SetEntityAsMissionEntity(veh, true, true)
     SetVehicleOnGroundProperly(veh)
-    SetVehicleDoorsLocked(veh, 1)
     SetVehicleEngineOn(veh, true, true, false)
     SetTaxiLights(veh, true)
     driver = CreatePedInsideVehicle(veh, 26, pedModel, -1, true, true)
@@ -157,6 +164,7 @@ local function runRide(classIndex, fare, target)
     SetDriverAbility(driver, 1.0)
     SetDriverAggressiveness(driver, 0.0)
     SetPedKeepTask(driver, true)
+    unlock(veh)
     SetModelAsNoLongerNeeded(vehModel)
     SetModelAsNoLongerNeeded(pedModel)
     me.veh = veh
@@ -208,9 +216,27 @@ local function runRide(classIndex, fare, target)
     StartVehicleHorn(veh, 800, joaat('HELDDOWN'), false)
     notify(L('taxi_arrived'))
     local boardBy = GetGameTimer() + Config.BoardTimeout * 1000
+    unlock(veh)
     while true do
-        Wait(300)
+        Wait(0)
         if mustStop() then return end
+        local me_ped = PlayerPedId()
+        if not IsPedInVehicle(me_ped, veh, false) then
+            if #(GetEntityCoords(me_ped) - GetEntityCoords(veh)) < 8.0 then
+                BeginTextCommandDisplayHelp('STRING')
+                AddTextComponentSubstringPlayerName(L('press_to_enter'))
+                EndTextCommandDisplayHelp(0, false, false, -1)
+                if IsControlJustPressed(0, 38) then
+                    unlock(veh)
+                    for _, seat in ipairs({ 2, 1, 0 }) do
+                        if IsVehicleSeatFree(veh, seat) then
+                            TaskEnterVehicle(me_ped, veh, 10000, seat, 1.0, 1, 0)
+                            break
+                        end
+                    end
+                end
+            end
+        end
         if IsPedInVehicle(PlayerPedId(), veh, false) then
             if GetPedInVehicleSeat(veh, -1) ~= driver then return finish('hijack') end
             local res = Callback.await('board')

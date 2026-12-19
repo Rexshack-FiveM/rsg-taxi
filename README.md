@@ -7,7 +7,7 @@ Book an AI-driven taxi from the phone and ride to a destination you choose on th
 - Open the **Taxi** app in rsg-phone (the app only shows while rsg-taxi is running).
 - Choose the destination: **Choose on map** opens the pause map (place a waypoint, close the map), **Use my map waypoint** takes the waypoint you already have, or pick one of the **popular destinations**.
 - Pick a ride type (Standard or Limousine), check the fare, press **Request taxi**.
-- A taxi with a driver spawns on a road nearby and drives to you. Get in, and the fare is paid (cash first, then bank). The driver takes you to the destination and stops there.
+- A taxi with a driver spawns on a road nearby and drives to you. Get in (walk up and use your enter key, or press **E** when the prompt shows), and the fare is paid (cash first, then bank). The driver takes you to the destination and stops there.
 - If you get out early or the taxi breaks down, the unused share of the fare is refunded. A receipt is mailed to your phone when the ride is completed.
 
 ## Install

@@ -12,7 +12,7 @@ rsg-core, rsg-inventory (phone item check). rsg-phone for the Taxi app and the m
 1. **Choose a destination.** The booking screen offers the pause map (waypoint), the player's existing waypoint, or `Config.Destinations`. The spot is snapped to the nearest road (refused when none is within `MaxRoadGap`).
 2. **Quote.** The server works out the fare from the player's real position: `(base + perKm * km) * class multiplier`, limited to `min..max`. `km` is the straight line distance times `routeFactor`.
 3. **Request.** The server checks the phone item, that the player is alive and on foot, the distance (`MinDistance` to `MaxDistance`), that one account can pay the fare and the booking cooldown. Only one booking per player.
-4. **Pickup.** A taxi spawns on a road `SpawnDistance` away and drives to the player (it follows if the player moves). It honks on arrival and waits `BoardTimeout` seconds. Nothing is charged until the player is in the taxi.
+4. **Pickup.** A taxi spawns on a road `SpawnDistance` away and drives to the player (it follows if the player moves). It honks on arrival and waits `BoardTimeout` seconds. The doors are kept unlocked, and a help prompt lets the player press the pickup key (E) to be walked into a free seat. Nothing is charged until the player is in the taxi.
 5. **Board.** When the player sits in the taxi the server takes the fare from the first account in `PayFrom` that can pay all of it.
 6. **Trip.** The driver drives to the destination (route shown on the map). The trip ends within `ArriveStop` metres of it and the player is let out.
 7. **Finish.** The driver leaves and the taxi is removed once it is out of sight. A completed ride mails a receipt.

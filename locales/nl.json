@@ -34,6 +34,7 @@
   "err_spawn": "Er kon geen taxi gestuurd worden. Probeer het opnieuw",
   "taxi_requested": "Taxi besteld. Hij is onderweg",
   "taxi_arrived": "Je taxi is er. Stap in!",
+  "press_to_enter": "Druk op ~INPUT_PICKUP~ om in de taxi te stappen",
   "taxi_left": "De taxi is zonder jou vertrokken",
   "taxi_timeout": "De taxi kon je niet bereiken. Bestelling geannuleerd",
   "taxi_hijack": "Je kunt de taxi niet besturen. Rit geannuleerd",

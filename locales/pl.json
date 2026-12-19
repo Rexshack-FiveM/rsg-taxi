@@ -34,6 +34,7 @@
   "err_spawn": "Nie udało się wysłać taksówki. Spróbuj ponownie",
   "taxi_requested": "Taksówka zamówiona. Jest w drodze",
   "taxi_arrived": "Twoja taksówka przyjechała. Wsiadaj!",
+  "press_to_enter": "Naciśnij ~INPUT_PICKUP~, aby wsiąść do taksówki",
   "taxi_left": "Taksówka odjechała bez ciebie",
   "taxi_timeout": "Taksówka nie mogła do ciebie dojechać. Zamówienie anulowane",
   "taxi_hijack": "Nie możesz prowadzić taksówki. Przejazd anulowany",

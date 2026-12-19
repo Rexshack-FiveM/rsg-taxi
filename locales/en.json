@@ -34,6 +34,7 @@
   "err_spawn": "No taxi could be sent. Try again",
   "taxi_requested": "Taxi booked. It is on its way",
   "taxi_arrived": "Your taxi has arrived. Get in!",
+  "press_to_enter": "Press ~INPUT_PICKUP~ to get in the taxi",
   "taxi_left": "The taxi left without you",
   "taxi_timeout": "The taxi could not reach you. Booking cancelled",
   "taxi_hijack": "You cannot drive the taxi. Ride cancelled",
