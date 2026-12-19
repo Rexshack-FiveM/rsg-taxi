@@ -33,6 +33,7 @@ Config.Classes = {
 Config.SpawnDistance = { min = 140.0, max = 260.0 } -- the taxi appears on a road this far from the player
 Config.DriveSpeed = 22.0 -- m/s the driver aims for (about 80 km/h)
 Config.DrivingStyle = 786603 -- normal driving, obeys traffic rules
+Config.IgnoreRedLights = true -- the driver does not stop at traffic lights (still avoids vehicles and pedestrians)
 Config.ArrivalDistance = 15.0 -- metres from the player at which the taxi counts as arrived
 Config.ArriveStop = 30.0 -- metres from the destination at which the trip ends
 

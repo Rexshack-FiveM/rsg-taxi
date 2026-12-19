@@ -4,6 +4,8 @@ local isOpen = false
 local dest = nil -- { x, y, z, label }: the road spot the taxi drives to
 local ride = nil -- the ride this client is running
 local open, close
+-- Bit 128 of a driving style makes the driver stop at red lights.
+local drivingStyle = Config.IgnoreRedLights and (Config.DrivingStyle & ~128) or Config.DrivingStyle
 
 AddEventHandler('rsg-core:client:dataChanged', function(data) player = data end)
 
@@ -116,7 +118,7 @@ local function runRide(classIndex, fare, target)
                 SetTaxiLights(v, false)
                 if dr and DoesEntityExist(dr) then
                     ClearPedTasks(dr)
-                    TaskVehicleDriveWander(dr, v, 15.0, Config.DrivingStyle)
+                    TaskVehicleDriveWander(dr, v, 15.0, drivingStyle)
                 end
             end
             local limit = GetGameTimer() + 90000
@@ -183,7 +185,7 @@ local function runRide(classIndex, fare, target)
     local pickup = roadNear(origin.x, origin.y, origin.z) or origin
     local function toPickup()
         ClearPedTasks(driver)
-        TaskVehicleDriveToCoordLongrange(driver, veh, pickup.x, pickup.y, pickup.z, Config.DriveSpeed, Config.DrivingStyle, 5.0)
+        TaskVehicleDriveToCoordLongrange(driver, veh, pickup.x, pickup.y, pickup.z, Config.DriveSpeed, drivingStyle, 5.0)
     end
     toPickup()
     local deadline = GetGameTimer() + Config.PickupTimeout * 1000
@@ -261,7 +263,7 @@ local function runRide(classIndex, fare, target)
     SetBlipRoute(routeBlip, true)
     local function toDestination()
         ClearPedTasks(driver)
-        TaskVehicleDriveToCoordLongrange(driver, veh, target.x, target.y, target.z, Config.DriveSpeed, Config.DrivingStyle, 10.0)
+        TaskVehicleDriveToCoordLongrange(driver, veh, target.x, target.y, target.z, Config.DriveSpeed, drivingStyle, 10.0)
     end
     toDestination()
     local out

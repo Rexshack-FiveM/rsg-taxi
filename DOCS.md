@@ -32,7 +32,7 @@ When a ride ends before the destination (player gets out, taxi breaks down or is
 | `PayFrom`, `RefundUnused`, `ArriveRadius` | Payment accounts (in order), refunds, completion radius |
 | `RequestCooldown` | Milliseconds between bookings |
 | `Classes` | Ride types: locale key `label`, vehicle `model`, `multiplier`, driver ped models |
-| `SpawnDistance`, `DriveSpeed`, `DrivingStyle` | Where the taxi appears and how it drives |
+| `SpawnDistance`, `DriveSpeed`, `DrivingStyle`, `IgnoreRedLights` | Where the taxi appears and how it drives; `IgnoreRedLights` clears the stop-at-lights flag (the driver still avoids vehicles and pedestrians) |
 | `ArrivalDistance`, `ArriveStop` | Metres from the player / destination that count as arrived |
 | `PickupTimeout`, `BoardTimeout`, `MaxRideSeconds`, `StuckSeconds` | Time limits in seconds |
 | `Blip` | Taxi blip sprite and colour |
