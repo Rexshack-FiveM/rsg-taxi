@@ -17,6 +17,9 @@ rsg-core, rsg-inventory (phone item check). rsg-phone for the Taxi app and the m
 6. **Trip.** The driver drives to the destination (route shown on the map). The trip ends within `ArriveStop` metres of it and the player is let out.
 7. **Finish.** The driver leaves and the taxi is removed once it is out of sight. A completed ride mails a receipt.
 
+## Car parks and covered places
+`Config.CarPark`: `Enabled`, `RoofCheck` (metres above the player that count as covered, checked with a shape test, and any interior counts too), `MaxWalk` (furthest open-air road node the taxi will wait at), `NodeSearch` (road nodes tried nearest first), `ExtraBoardSeconds` and `Points` (`{ center, radius, pickup }`, checked before the automatic search). When the player is covered, the pickup becomes the nearest road node with open sky, a route blip is shown, the taxi counts as arrived once it has stopped within 10 m of that node, and the boarding time grows. A chosen destination or a spawn point that is covered is moved to or skipped for open-air road. If no open-air road is within `MaxWalk`, the normal pickup is used.
+
 ## Refunds
 When a ride ends before the destination (player gets out, taxi breaks down or is stuck, player cancels, server limit) the server refunds `fare * remaining distance / total distance` to the account it came from. The remaining distance is measured from where the player actually is, so a client cannot claim a refund for a ride it has already had. A player within `ArriveRadius` of the destination gets no refund. Set `RefundUnused = false` to turn refunds off.
 

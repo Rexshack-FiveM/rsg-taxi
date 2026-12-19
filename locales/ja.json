@@ -46,5 +46,7 @@
   "blip_taxi": "あなたのタクシー",
   "receipt_sender": "タクシー",
   "receipt_subject": "タクシーの領収書",
-  "receipt_body": "タクシー乗車 %s km。運賃：$%s。ご利用ありがとうございました。"
+  "receipt_body": "タクシー乗車 %s km。運賃：$%s。ご利用ありがとうございました。",
+  "carpark_pickup": "駐車場の中にいます。タクシーは %s m 先の道路で待ちます。マップのルートに従ってください。",
+  "carpark_dropoff": "その場所は駐車場の中です。タクシーは最寄りの道路で降ろします。"
 }

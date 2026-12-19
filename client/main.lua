@@ -42,6 +42,45 @@ local function placeName(x, y, z)
     return street or zone or ('%.0f, %.0f'):format(x, y)
 end
 
+---------------------------------------------------------------- car parks and covered places
+-- True when something solid is above the position (a car park deck, a roof, a tunnel) or the ped is inside an interior.
+local function covered(pos, ped)
+    if ped and GetInteriorFromEntity(ped) ~= 0 then return true end
+    local roof = Config.CarPark.RoofCheck
+    local handle = StartShapeTestLosProbe(pos.x, pos.y, pos.z + 1.0, pos.x, pos.y, pos.z + roof, 1, 0, 4)
+    local status, hit = 1, 0
+    for _ = 1, 15 do
+        status, hit = GetShapeTestResult(handle)
+        if status ~= 1 then break end
+        Wait(0)
+    end
+    return status == 2 and hit == 1
+end
+
+-- The nearest road node with open sky above it, within maxDist metres (flat distance).
+local function openRoad(pos, maxDist)
+    for n = 1, Config.CarPark.NodeSearch do
+        local found, node = GetNthClosestVehicleNode(pos.x, pos.y, pos.z, n, 1, 3.0, 0)
+        if not found then break end
+        if #(vector2(node.x, node.y) - vector2(pos.x, pos.y)) > maxDist then break end
+        if not covered(node) then return node end
+    end
+end
+
+-- Where the taxi should wait for a player standing at pos. The second value is true when the player has to walk to it.
+local function pickupFor(pos, ped)
+    local cfg = Config.CarPark
+    if not cfg.Enabled then return nil, false end
+    for _, p in ipairs(cfg.Points) do
+        if #(pos - p.center) <= p.radius then return p.pickup, true end
+    end
+    if covered(pos, ped) then
+        local node = openRoad(pos, cfg.MaxWalk)
+        if node then return node, true end
+    end
+    return nil, false
+end
+
 local function roadNear(x, y, z)
     local found, pos = GetClosestVehicleNode(x, y, z, 1, 3.0, 0)
     if found then return pos end
@@ -64,6 +103,14 @@ local function setDest(x, y, label)
     local node, gap = snapToRoad(x, y)
     if not node then notify(L('err_no_road')) return false end
     if gap > Config.MaxRoadGap then notify(L('err_no_road')) return false end
+    -- A spot inside a car park: the taxi drops the player at the nearest open-air road.
+    if Config.CarPark.Enabled and covered(node) then
+        local open = openRoad(node, Config.MaxRoadGap)
+        if open then
+            node = open
+            notify(L('carpark_dropoff'))
+        end
+    end
     dest = { x = node.x, y = node.y, z = node.z, label = label or placeName(node.x, node.y, node.z) }
     return true
 end
@@ -75,7 +122,7 @@ local function findSpawn(origin)
         local found, pos, heading = GetClosestVehicleNodeWithHeading(origin.x + math.cos(angle) * dist, origin.y + math.sin(angle) * dist, origin.z, 1, 3.0, 0)
         if found then
             local gap = #(pos - origin)
-            if gap > range.min * 0.6 and gap < range.max * 1.6 then return pos, heading end
+            if gap > range.min * 0.6 and gap < range.max * 1.6 and not (Config.CarPark.Enabled and covered(pos)) then return pos, heading end
         end
     end
 end
@@ -182,7 +229,17 @@ local function runRide(classIndex, fare, target)
     notify(L('taxi_requested'))
 
     -- Drive to the player.
-    local pickup = roadNear(origin.x, origin.y, origin.z) or origin
+    local pickup, carPark = pickupFor(origin, PlayerPedId())
+    if carPark then
+        local walk = #(vector2(pickup.x, pickup.y) - vector2(origin.x, origin.y))
+        notify(L('carpark_pickup', math.floor(walk)))
+        routeBlip = AddBlipForCoord(pickup.x, pickup.y, pickup.z)
+        SetBlipSprite(routeBlip, 1)
+        SetBlipColour(routeBlip, Config.Blip.color)
+        SetBlipRoute(routeBlip, true)
+    else
+        pickup = roadNear(origin.x, origin.y, origin.z) or origin
+    end
     local function toPickup()
         ClearPedTasks(driver)
         TaskVehicleDriveToCoordLongrange(driver, veh, pickup.x, pickup.y, pickup.z, Config.DriveSpeed, drivingStyle, 5.0)
@@ -196,8 +253,13 @@ local function runRide(classIndex, fare, target)
         if GetGameTimer() > deadline then return finish('timeout') end
         local pp, vc = GetEntityCoords(PlayerPedId()), GetEntityCoords(veh)
         local gap = #(vc - pp)
-        if gap < Config.ArrivalDistance or (#(vc - pickup) < 8.0 and GetEntitySpeed(veh) < 1.0 and gap < 45.0) then break end
-        if #(pp - pickup) > 50.0 then
+        if carPark then
+            -- The player walks to the taxi, so it counts as arrived when it has stopped at the pickup point.
+            if #(vc - pickup) < 10.0 and GetEntitySpeed(veh) < 1.0 then break end
+        elseif gap < Config.ArrivalDistance or (#(vc - pickup) < 8.0 and GetEntitySpeed(veh) < 1.0 and gap < 45.0) then
+            break
+        end
+        if not carPark and #(pp - pickup) > 50.0 then
             pickup = roadNear(pp.x, pp.y, pp.z) or pp
             toPickup()
         end
@@ -217,7 +279,7 @@ local function runRide(classIndex, fare, target)
     SetVehicleHandbrake(veh, true)
     StartVehicleHorn(veh, 800, joaat('HELDDOWN'), false)
     notify(L('taxi_arrived'))
-    local boardBy = GetGameTimer() + Config.BoardTimeout * 1000
+    local boardBy = GetGameTimer() + (Config.BoardTimeout + (carPark and Config.CarPark.ExtraBoardSeconds or 0)) * 1000
     unlock(veh)
     while true do
         Wait(0)
@@ -257,6 +319,7 @@ local function runRide(classIndex, fare, target)
     me.state = 'trip'
     SetVehicleHandbrake(veh, false)
     notify(L('trip_started', fare))
+    if routeBlip and DoesBlipExist(routeBlip) then RemoveBlip(routeBlip) end -- the walk-to-the-taxi route
     routeBlip = AddBlipForCoord(target.x, target.y, target.z)
     SetBlipSprite(routeBlip, 1)
     SetBlipColour(routeBlip, Config.Blip.color)

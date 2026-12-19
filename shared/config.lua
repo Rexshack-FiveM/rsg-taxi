@@ -31,6 +31,20 @@ Config.Classes = {
 }
 
 Config.SpawnDistance = { min = 140.0, max = 260.0 } -- the taxi appears on a road this far from the player
+-- Multi-storey car parks and anything with a roof have no road for the taxi to reach. When the player is under cover,
+-- the taxi waits at the nearest open-air road instead (and a route is shown), and a covered destination is moved to the
+-- nearest open-air road. Cover is found with a ray cast upwards.
+Config.CarPark = {
+    Enabled = true,
+    RoofCheck = 30.0, -- metres above the player that count as covered
+    MaxWalk = 150.0, -- furthest open-air road the taxi will wait at (otherwise the normal pickup is used)
+    NodeSearch = 24, -- how many road nodes are tried, nearest first
+    ExtraBoardSeconds = 60, -- more time to walk to the taxi
+    -- Fixed pickup points beat the automatic search. Use them for car parks where the automatic one picks a bad street:
+    -- { center = vector3(x, y, z), radius = 45.0, pickup = vector3(x, y, z) }  (pickup is a point on the street)
+    Points = {},
+}
+
 Config.DriveSpeed = 22.0 -- m/s the driver aims for (about 80 km/h)
 Config.DrivingStyle = 786603 -- normal driving, obeys traffic rules
 Config.IgnoreRedLights = true -- the driver does not stop at traffic lights (still avoids vehicles and pedestrians)

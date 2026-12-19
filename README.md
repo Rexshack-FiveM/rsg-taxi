@@ -15,6 +15,9 @@ Book an AI-driven taxi from the phone and ride to a destination you choose on th
 2. No database tables and nothing to import.
 3. rsg-phone in this framework already has the Taxi app. If you use another copy of rsg-phone, its `client/main.lua`, `html/app.js` and locales need the same small change.
 
+## Car parks
+In a multi-storey car park (or under any roof) the taxi cannot reach you. It waits on the nearest open-air street instead, a route to it is shown on your map, and you get extra time to walk there. A destination inside a car park is moved to the nearest open-air street. Cover is found by a ray cast upwards; `Config.CarPark.Points` can fix the pickup street for a specific car park.
+
 ## Use
 - Phone > **Taxi**. Cancel from the same screen, or with `/canceltaxi`.
 - Optional: set `Config.Command = 'taxi'` to open the booking screen with a command too (the phone item is still needed).
