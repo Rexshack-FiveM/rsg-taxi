@@ -4,6 +4,17 @@ local isOpen = false
 local dest = nil -- { x, y, z, label }: the road spot the taxi drives to
 local ride = nil -- the ride this client is running
 local open, close
+
+-- Keeps push-to-talk working while the screen has the mouse: the game ignores every other control meanwhile.
+local function holdControls()
+    CreateThread(function()
+        while isOpen do
+            DisableAllControlActions(0)
+            EnableControlAction(0, 249, true) -- push to talk
+            Wait(0)
+        end
+    end)
+end
 -- Bit 128 of a driving style makes the driver stop at red lights.
 local drivingStyle = Config.IgnoreRedLights and (Config.DrivingStyle & ~128) or Config.DrivingStyle
 
@@ -398,6 +409,8 @@ open = function()
     if status.ride and not ride then Callback.await('finish', 'cancelled') end
     isOpen = true
     SetNuiFocus(true, true)
+    SetNuiFocusKeepInput(true)
+    holdControls()
     local c = GetEntityCoords(PlayerPedId())
     local classes = {}
     for i, class in ipairs(Config.Classes) do classes[i] = { label = L(class.label), multiplier = class.multiplier } end
@@ -413,6 +426,7 @@ end
 close = function()
     if not isOpen then return end
     isOpen = false
+    SetNuiFocusKeepInput(false)
     SetNuiFocus(false, false)
     SendNUIMessage({ action = 'hide' })
 end
@@ -478,7 +492,7 @@ end)
 
 AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
-    if isOpen then SetNuiFocus(false, false) end
+    if isOpen then SetNuiFocusKeepInput(false) SetNuiFocus(false, false) end
     if ride then
         removeEntity(ride.driver)
         removeEntity(ride.veh)

@@ -15,8 +15,8 @@ h3 { margin: 14px 0 8px; font-size: 12px; text-transform: uppercase; letter-spac
 .btn.small { width: auto; padding: 4px 10px; }
 .btn.primary { background: #eab308; color: #111; font-weight: 600; }
 .btn.primary:hover:not(:disabled) { background: #facc15; }
-.btn.green { background: #16a34a; font-weight: 600; }
-.btn.red { background: #dc2626; }
+.btn.green { background: #007a5a; font-weight: 600; }
+.btn.red { background: #b84800; }
 .btn + .btn { margin-top: 6px; }
 .field { padding: 9px 11px; border-radius: 12px; background: rgba(255,255,255,.08); margin-bottom: 6px; }
 .field .sub { opacity: .6; font-size: 11px; margin-bottom: 2px; }
@@ -34,4 +34,4 @@ h3 { margin: 14px 0 8px; font-size: 12px; text-transform: uppercase; letter-spac
 .status { text-align: center; padding: 22px 8px; }
 .status .big { font-size: 46px; }
 .status .text { margin-top: 8px; font-size: 15px; font-weight: 600; }
-.toast { position: absolute; left: 16px; right: 16px; bottom: 14px; padding: 10px 12px; border-radius: 12px; background: #dc2626; text-align: center; }
+.toast { position: absolute; left: 16px; right: 16px; bottom: 14px; padding: 10px 12px; border-radius: 12px; background: #b84800; text-align: center; }
