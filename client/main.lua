@@ -20,7 +20,7 @@ local drivingStyle = Config.IgnoreRedLights and (Config.DrivingStyle & ~128) or 
 
 AddEventHandler('rsg-core:client:dataChanged', function(data) player = data end)
 
-local function notify(msg) exports['rsg-core']:Notify(msg) end
+local function notify(msg, kind, icon) exports['rsg-core']:Notify({ description = msg, type = kind, icon = icon }) end
 
 -- Why a ride ended -> the message shown.
 local reasonText = {
@@ -29,9 +29,12 @@ local reasonText = {
 }
 
 local function endNotice(reason, refund, completed)
-    if completed then notify(L('trip_arrived'))
-    elseif reasonText[reason] then notify(L(reasonText[reason])) end
-    if (refund or 0) > 0 then notify(L('trip_refund', refund)) end
+    if completed then notify(L('trip_arrived'), 'success', 'car')
+    elseif reasonText[reason] then
+        local bad = reason == 'failed' or reason == 'hijack' or reason == 'wrecked' or reason == 'stuck'
+        notify(L(reasonText[reason]), bad and 'error' or 'warn', 'car')
+    end
+    if (refund or 0) > 0 then notify(L('trip_refund', refund), 'success', 'money') end
 end
 
 ---------------------------------------------------------------- helpers
@@ -112,14 +115,14 @@ end
 
 local function setDest(x, y, label)
     local node, gap = snapToRoad(x, y)
-    if not node then notify(L('err_no_road')) return false end
-    if gap > Config.MaxRoadGap then notify(L('err_no_road')) return false end
+    if not node then notify(L('err_no_road'), 'error') return false end
+    if gap > Config.MaxRoadGap then notify(L('err_no_road'), 'error') return false end
     -- A spot inside a car park: the taxi drops the player at the nearest open-air road.
     if Config.CarPark.Enabled and covered(node) then
         local open = openRoad(node, Config.MaxRoadGap)
         if open then
             node = open
-            notify(L('carpark_dropoff'))
+            notify(L('carpark_dropoff'), 'info', 'car')
         end
     end
     dest = { x = node.x, y = node.y, z = node.z, label = label or placeName(node.x, node.y, node.z) }
@@ -237,13 +240,13 @@ local function runRide(classIndex, fare, target)
     BeginTextCommandSetBlipName('STRING')
     AddTextComponentSubstringPlayerName(L('blip_taxi'))
     EndTextCommandSetBlipName(blip)
-    notify(L('taxi_requested'))
+    notify(L('taxi_requested'), 'info', 'car')
 
     -- Drive to the player.
     local pickup, carPark = pickupFor(origin, PlayerPedId())
     if carPark then
         local walk = #(vector2(pickup.x, pickup.y) - vector2(origin.x, origin.y))
-        notify(L('carpark_pickup', math.floor(walk)))
+        notify(L('carpark_pickup', math.floor(walk)), 'info', 'car')
         routeBlip = AddBlipForCoord(pickup.x, pickup.y, pickup.z)
         SetBlipSprite(routeBlip, 1)
         SetBlipColour(routeBlip, Config.Blip.color)
@@ -289,7 +292,7 @@ local function runRide(classIndex, fare, target)
     while GetEntitySpeed(veh) > 1.5 and GetGameTimer() < halt do Wait(100) end
     SetVehicleHandbrake(veh, true)
     StartVehicleHorn(veh, 800, joaat('HELDDOWN'), false)
-    notify(L('taxi_arrived'))
+    notify(L('taxi_arrived'), 'success', 'car')
     local boardBy = GetGameTimer() + (Config.BoardTimeout + (carPark and Config.CarPark.ExtraBoardSeconds or 0)) * 1000
     unlock(veh)
     while true do
@@ -317,7 +320,7 @@ local function runRide(classIndex, fare, target)
             local res = Callback.await('board')
             if not res or not res.ok then
                 if res and res.err == 'err_funds' then me.serverEnded = true end
-                notify(L((res and res.err) or 'err_generic'))
+                notify(L((res and res.err) or 'err_generic'), 'error')
                 return finish('exited')
             end
             break
@@ -329,7 +332,7 @@ local function runRide(classIndex, fare, target)
     -- Drive to the destination.
     me.state = 'trip'
     SetVehicleHandbrake(veh, false)
-    notify(L('trip_started', fare))
+    notify(L('trip_started', fare), 'info', 'car')
     if routeBlip and DoesBlipExist(routeBlip) then RemoveBlip(routeBlip) end -- the walk-to-the-taxi route
     routeBlip = AddBlipForCoord(target.x, target.y, target.z)
     SetBlipSprite(routeBlip, 1)
@@ -391,7 +394,7 @@ local function pickOnMap()
     ActivateFrontendMenu(joaat('FE_MENU_VERSION_MP_PAUSE'), false, -1)
     Wait(200)
     PauseMenuceptionGoDeeper(0)
-    notify(L('map_hint'))
+    notify(L('map_hint'), 'info')
     local limit = GetGameTimer() + 3000
     while not IsPauseMenuActive() and GetGameTimer() < limit do Wait(50) end
     while IsPauseMenuActive() do Wait(100) end
@@ -404,7 +407,7 @@ open = function()
     if isOpen or not player then return end
     if player.metadata.dead or IsPauseMenuActive() or not IsScreenFadedIn() then return end
     local status = Callback.await('status')
-    if not status or not status.ok then return notify(L((status and status.err) or 'err_generic')) end
+    if not status or not status.ok then return notify(L((status and status.err) or 'err_generic'), 'error') end
     -- The server still holds a ride this client no longer runs (script restarted): clear it.
     if status.ride and not ride then Callback.await('finish', 'cancelled') end
     isOpen = true
@@ -439,7 +442,7 @@ RegisterNetEvent('rsg-taxi:client:open', open)
 if Config.Command then RegisterCommand(Config.Command, function() if isOpen then close() else open() end end, false) end
 if Config.CancelCommand then
     RegisterCommand(Config.CancelCommand, function()
-        if ride then ride.cancel = true else notify(L('err_no_ride')) end
+        if ride then ride.cancel = true else notify(L('err_no_ride'), 'error') end
     end, false)
 end
 
@@ -456,7 +459,7 @@ end)
 
 RegisterNUICallback('waypoint', function(_, cb)
     if not DoesBlipExist(GetFirstBlipInfoId(8)) then
-        notify(L('no_waypoint'))
+        notify(L('no_waypoint'), 'warn')
         return cb({ ok = false })
     end
     cb({ ok = readWaypoint(), dest = destInfo() })

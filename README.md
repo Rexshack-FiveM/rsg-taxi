@@ -33,3 +33,6 @@ Each paid ride when it ends: distance, fare, refund, account and how it ended. T
 ## Support
 - https://buymeacoffee.com/rexshack
 - https://rexshack.tebex.store
+
+## Notifications (1.3.0)
+Messages to the player now use rsg-core's notification system (needs rsg-core 2.11.0 or newer): each one has a type (info, success, warning or error) and, where it helps, an icon, and players can review them with `/notifications` or silence the quiet ones with `/dnd`. No settings or behaviour changed.
