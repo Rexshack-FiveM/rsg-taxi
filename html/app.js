@@ -106,7 +106,7 @@ function drawBooking(body) {
 }
 
 function drawActive(body) {
-  const key = { pickup: 'status_pickup', waiting: 'status_waiting', trip: 'status_trip' }[S.ride.state] || 'status_pickup'
+  const key = { pickup: 'status_pickup', waiting: 'status_waiting', trip: 'status_trip', offer: 'status_offer', driver: 'status_driver', driver_here: 'status_driver_here' }[S.ride.state] || 'status_pickup'
   body.append(h('div', { class: 'status' }, h('div', { class: 'big', text: '🚕' }), h('div', { class: 'text', text: t(key) })),
     field(t('destination'), S.ride.label), field(t('fare'), money(S.ride.fare)),
     h('div', { style: 'height:8px' }),

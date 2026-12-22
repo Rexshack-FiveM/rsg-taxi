@@ -26,12 +26,13 @@ local function notify(msg, kind, icon) exports['rsg-core']:Notify({ description 
 local reasonText = {
     arrived = 'trip_arrived', cancelled = 'trip_cancelled', exited = 'trip_cancelled', timeout = 'taxi_timeout',
     noshow = 'taxi_left', hijack = 'taxi_hijack', wrecked = 'trip_stuck', stuck = 'trip_stuck', failed = 'err_spawn',
+    driver = 'trip_cancelled', funds = 'err_funds',
 }
 
 local function endNotice(reason, refund, completed)
     if completed then notify(L('trip_arrived'), 'success', 'car')
     elseif reasonText[reason] then
-        local bad = reason == 'failed' or reason == 'hijack' or reason == 'wrecked' or reason == 'stuck'
+        local bad = reason == 'failed' or reason == 'funds' or reason == 'hijack' or reason == 'wrecked' or reason == 'stuck'
         notify(L(reasonText[reason]), bad and 'error' or 'warn', 'car')
     end
     if (refund or 0) > 0 then notify(L('trip_refund', refund), 'success', 'money') end
@@ -40,7 +41,10 @@ end
 ---------------------------------------------------------------- helpers
 local function loadModel(name)
     local model = joaat(name)
-    if not IsModelInCdimage(model) then return nil end
+    if not IsModelInCdimage(model) then
+        print(('[rsg-taxi] model "%s" does not exist in the game: check Config.Classes'):format(name))
+        return nil
+    end
     RequestModel(model)
     local timeout = GetGameTimer() + 5000
     while not HasModelLoaded(model) and GetGameTimer() < timeout do Wait(0) end
@@ -377,6 +381,35 @@ RegisterNetEvent('rsg-taxi:client:ended', function(reason, refund, completed)
     endNotice(reason, refund, completed)
 end)
 
+---------------------------------------------------------------- a ride with a player as the driver
+-- The server runs it; this only keeps the state for the booking screen and starts the AI taxi when no driver takes it.
+RegisterNetEvent('rsg-taxi:client:dispatch', function(what, info)
+    local r = ride
+    if not r or not r.dispatch then return end
+    if what == 'accepted' then
+        r.state = 'driver'
+        notify(L('driver_accepted'), 'success', 'car')
+    elseif what == 'near' then
+        r.state = 'driver_here'
+        notify(L('driver_here'), 'success', 'car')
+    elseif what == 'boarded' then
+        r.state = 'trip'
+        notify(L('trip_started', r.fare), 'info', 'car')
+    elseif what == 'none' then
+        ride = nil
+        notify(L('driver_none'), 'info', 'car')
+        CreateThread(function() runRide(r.class, r.fare, r.target) end)
+    elseif what == 'ended' then
+        ride = nil
+        endNotice(info.reason, info.refund, info.completed)
+    end
+end)
+
+local function cancelRide()
+    if not ride then return end
+    if ride.dispatch then CreateThread(function() Callback.await('finish', 'cancelled') end) else ride.cancel = true end
+end
+
 ---------------------------------------------------------------- booking screen
 local function destInfo() return dest and { label = dest.label } or nil end
 
@@ -442,7 +475,7 @@ RegisterNetEvent('rsg-taxi:client:open', open)
 if Config.Command then RegisterCommand(Config.Command, function() if isOpen then close() else open() end end, false) end
 if Config.CancelCommand then
     RegisterCommand(Config.CancelCommand, function()
-        if ride then ride.cancel = true else notify(L('err_no_ride'), 'error') end
+        if ride then cancelRide() else notify(L('err_no_ride'), 'error') end
     end, false)
 end
 
@@ -480,15 +513,17 @@ RegisterNUICallback('request', function(data, cb)
     if ride then return cb({ ok = false, err = 'err_active' }) end
     if not dest or not classIndex then return cb({ ok = false, err = 'err_invalid' }) end
     local target = { x = dest.x, y = dest.y, z = dest.z, label = dest.label }
-    local res = Callback.await('request', target.x, target.y, classIndex)
+    local res = Callback.await('request', target.x, target.y, classIndex, target.z)
     if not res or not res.ok then return cb(res or { ok = false, err = 'err_generic' }) end
+    if res.offered then ride = { dispatch = true, state = 'offer', fare = res.fare, label = target.label, target = target, class = classIndex } end
     cb({ ok = true })
     close()
+    if res.offered then return notify(L('driver_search'), 'info', 'phone') end
     CreateThread(function() runRide(classIndex, res.fare, target) end)
 end)
 
 RegisterNUICallback('cancel', function(_, cb)
-    if ride then ride.cancel = true end
+    cancelRide()
     close()
     cb({})
 end)

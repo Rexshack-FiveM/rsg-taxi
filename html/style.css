@@ -35,3 +35,24 @@ h3 { margin: 14px 0 8px; font-size: 12px; text-transform: uppercase; letter-spac
 .status .big { font-size: 46px; }
 .status .text { margin-top: 8px; font-size: 15px; font-weight: 600; }
 .toast { position: absolute; left: 16px; right: 16px; bottom: 14px; padding: 10px 12px; border-radius: 12px; background: #b84800; text-align: center; }
+
+/* the driver's meter */
+:root { --bg: rgba(15, 17, 21, .88); --track: #333945; --muted: #9aa3b2; --warn: #fb923c; --teal: #2dd4bf; --accent: #f59e0b; }
+#meter[hidden] { display: none; }
+#meter { position: absolute; width: 238px; background: var(--bg); border-radius: 10px; border-top: 3px solid var(--accent); padding: 10px 14px 12px; }
+#meter.right { right: 24px; top: 40%; }
+#meter.left { left: 24px; top: 35%; }
+#meter.top-left { left: 24px; top: 24px; }
+#meter.top { left: 50%; top: 70px; transform: translateX(-50%); }
+#meter h1 { margin: 0; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+#meter .mstatus { margin: 2px 0 8px; color: var(--muted); }
+#meter .mrow { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 4px; }
+#meter .mrow span { color: var(--muted); }
+#meter .mrow b { font: 700 15px ui-monospace, Consolas, monospace; }
+#meter .mrow.big b { font-size: 24px; }
+#meter .mrow.low b { color: var(--warn); }
+#meter .mrow.low b::before { content: '▼ '; font-size: 11px; }
+#meter .bar { height: 5px; margin: 5px 0 9px; background: var(--track); border-radius: 3px; overflow: hidden; }
+#meter .bar i { display: block; height: 100%; background: var(--teal); transition: width .3s; }
+#meter .bar.low i { background: var(--warn); }
+#meter .foot { border-top: 1px solid var(--track); margin-top: 8px; padding-top: 4px; }

@@ -1,4 +1,5 @@
 local core = exports['rsg-core']
+Taxi = {} -- shared with server/driver.lua: Offer and Cancel (set there), Report (set here)
 local rides, stamps = {}, {} -- src -> ride; src -> last booking time (cleared on logout: Enhanced reuses server IDs)
 
 local function fail(err) return { ok = false, err = err } end
@@ -69,6 +70,14 @@ end
 local function settle(src, reason)
     local r = rides[src]
     if not r then return fail('err_no_ride') end
+    if r.dispatch then
+        -- A player drives this one: server/driver.lua settles the money and reports back below, which also tells the client.
+        if not Taxi.Cancel(src, reason) then
+            rides[src] = nil
+            TriggerClientEvent('rsg-taxi:client:dispatch', src, 'ended', { reason = reason, refund = 0 })
+        end
+        return { ok = true, refund = 0, completed = false, reason = reason }
+    end
     rides[src] = nil
     local refund, completed = 0, false
     if r.state == 'trip' and r.paid > 0 then
@@ -118,7 +127,14 @@ Callback.register('quote', function(src, x, y, classIndex)
     return { ok = true, fare = p.fare, km = p.km }
 end)
 
-Callback.register('request', function(src, x, y, classIndex)
+-- Offers a booking to the taxi drivers on a shift. Returns true when at least one was asked.
+local function offer(src, r, x, y, z)
+    if not Config.PlayerDrivers or not Taxi.Offer then return false end
+    z = type(z) == 'number' and z == z and math.max(-200.0, math.min(2000.0, z)) or 0.0 -- only for the driver's marker
+    return Taxi.Offer(src, { x = x, y = y, z = z, fare = r.fare, dist = r.total, accounts = Config.PayFrom })
+end
+
+Callback.register('request', function(src, x, y, classIndex, z)
     if rides[src] then return fail('err_active') end
     local p, err = plan(src, x, y, classIndex)
     if not p then return fail(err) end
@@ -127,8 +143,40 @@ Callback.register('request', function(src, x, y, classIndex)
     if not affordable(p.data, p.fare) then return fail('err_funds') end
     if not ready(src, Config.RequestCooldown) then return fail('err_cooldown') end
     rides[src] = { state = 'pickup', x = x, y = y, total = p.dist, km = p.km, fare = p.fare, paid = 0, created = os.time() }
+    if Config.Classes[math.tointeger(classIndex)].playerDriver and offer(src, rides[src], x, y, z) then
+        rides[src].state, rides[src].dispatch = 'offer', true
+        return { ok = true, fare = p.fare, offered = true }
+    end
     return { ok = true, fare = p.fare }
 end)
+
+-- What server/driver.lua reports about a booking a player drives.
+function Taxi.Report(src, what, info)
+    local r = rides[src]
+    if not r or not r.dispatch then return end
+    if what == 'accepted' then
+        r.state = 'driver'
+    elseif what == 'boarded' then
+        r.state = 'driver_trip'
+    elseif what == 'none' then -- nobody takes it: from here on it is a normal AI ride
+        r.state, r.dispatch, r.created = 'pickup', nil, os.time()
+    elseif what == 'ended' then
+        local wasTrip = r.state == 'driver_trip'
+        rides[src] = nil
+        if wasTrip and Config.LogRides then
+            core:Log('taxi', 'ride', { src = src, target = info.driver, title = info.completed and 'Taxi ride completed (player driver)' or 'Taxi ride ended early (player driver)',
+                level = info.completed and 'success' or 'info', fields = {
+                { name = 'Fare paid', value = '$' .. r.fare }, { name = 'Refund', value = '$' .. (info.refund or 0) },
+                { name = 'Driver got', value = '$' .. (info.earned or 0) }, { name = 'End', value = tostring(info.reason) } } })
+        end
+        if wasTrip and info.completed and Config.SendReceipt then
+            pcall(function()
+                exports['rsg-phone']:SendMail(src, L('receipt_sender'), L('receipt_subject'), L('receipt_body', ('%.1f'):format(r.km), r.fare))
+            end)
+        end
+    end
+    TriggerClientEvent('rsg-taxi:client:dispatch', src, what, { reason = info.reason, refund = info.refund, completed = info.completed })
+end
 
 -- The client calls this when the player is sitting in the taxi. The fare is taken here.
 Callback.register('board', function(src)
@@ -161,6 +209,7 @@ CreateThread(function()
                 rides[src] = nil
             elseif d.metadata.dead then
                 ended(src, 'died')
+            elseif r.dispatch then -- server/driver.lua keeps its own time limits
             elseif now - r.created > Config.MaxRideSeconds or (r.state == 'pickup' and now - r.created > Config.PickupTimeout + 30) then
                 ended(src, 'timeout')
             end

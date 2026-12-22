@@ -24,10 +24,15 @@ Config.ArriveRadius = 40.0 -- metres: a ride counts as completed when the player
 
 Config.RequestCooldown = 10000 -- ms between bookings
 
+-- A booking goes to taxi drivers on a shift first (see shared/driver.lua). The AI taxi comes when no driver is available or
+-- nobody accepts. Only ride types with playerDriver = true are offered to them (they drive a normal cab).
+-- How far away drivers may be and how long they have to accept is set in Config.Driver.Rides.
+Config.PlayerDrivers = true
+
 -- Ride types. label is a locale key. model must exist in the game; drivers are ped models.
 Config.Classes = {
-    { label = 'class_standard', model = 'taxi', multiplier = 1.0, drivers = { 'a_m_m_business_01', 'a_m_y_business_02', 'a_m_m_eastsa_01' } },
-    { label = 'class_limo', model = 'stretch', multiplier = 2.5, drivers = { 's_m_m_chauffeur_01' } },
+    { label = 'class_standard', model = 'taxi', multiplier = 1.0, playerDriver = true, drivers = { 'a_m_m_business_01', 'a_m_y_business_02', 'a_m_m_eastsa_01' } },
+    { label = 'class_limo', model = 'stretch', multiplier = 2.5, drivers = { 's_m_m_highsec_01' } },
 }
 
 Config.SpawnDistance = { min = 140.0, max = 260.0 } -- the taxi appears on a road this far from the player
@@ -69,5 +74,5 @@ Config.Destinations = {
     { label = 'Paleto Bay', coords = vector3(-278.0, 6230.0, 31.5) },
 }
 
--- Discord log (rsg-core webhook channel "taxi"): one entry for each paid ride, when it ends.
+-- Discord log (rsg-core webhook channel "taxi"): one entry for each paid ride, when it ends. The driver job has its own switches.
 Config.LogRides = true
