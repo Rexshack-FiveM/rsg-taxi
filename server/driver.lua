@@ -181,8 +181,10 @@ function Taxi.Offer(passenger, data)
     if not ped then return false end
     local pos, drivers = GetEntityCoords(ped), {}
     for src, s in pairs(shifts) do
-        local gap = flat(GetEntityCoords(s.cab), pos)
-        if src ~= passenger and gap <= R.MaxDistance and available(src) then drivers[src] = gap end
+        if src ~= passenger and available(src) then
+            local gap = flat(GetEntityCoords(s.cab), pos)
+            if gap <= R.MaxDistance then drivers[src] = gap end
+        end
     end
     if not next(drivers) then return false end
     offers[passenger] = { target = { x = data.x, y = data.y, z = data.z }, fare = data.fare, dist = data.dist, accounts = data.accounts,
@@ -327,8 +329,7 @@ local function start(src)
     if not core:GetPlayerData(src) or core:IsDead(src) then return fail('err_generic') end
     if not working(src) then return fail(core:HasJob(src, Cfg.Job) and 'err_switch' or 'err_job') end
     if not atDepot(src) then return fail('err_depot') end
-    local wait = (startedAt[src] or -Cfg.StartCooldown) + Cfg.StartCooldown - os.time()
-    if startedAt[src] and wait > 0 then return fail('err_shift_cooldown') end
+    if startedAt[src] and os.time() - startedAt[src] < Cfg.StartCooldown then return fail('err_shift_cooldown') end
     local bay = freeBay()
     if not bay then return fail('err_bays') end
     local cab = CreateVehicleServerSetter(joaat(Cfg.Cab.model), 'automobile', bay.x, bay.y, bay.z, bay.w)

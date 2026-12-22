@@ -209,8 +209,8 @@ CreateThread(function()
                 rides[src] = nil
             elseif d.metadata.dead then
                 ended(src, 'died')
-            elseif r.dispatch then -- server/driver.lua keeps its own time limits
-            elseif now - r.created > Config.MaxRideSeconds or (r.state == 'pickup' and now - r.created > Config.PickupTimeout + 30) then
+            -- server/driver.lua keeps its own time limits for a dispatched ride
+            elseif not r.dispatch and (now - r.created > Config.MaxRideSeconds or (r.state == 'pickup' and now - r.created > Config.PickupTimeout + 30)) then
                 ended(src, 'timeout')
             end
         end

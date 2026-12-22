@@ -56,6 +56,11 @@ From the driver job: new drivers (`Config.Driver.LogHire`), the end of every shi
 ## Reputation (1.6.0)
 Every finished fare or phone booking gives a driver 2 points. This is honest work, so it raises the Citizen reputation when rsg-reputation is running. Change it with `Config.Driver.Reputation`.
 
+## 1.6.1: fixes
+
+- A booking is no longer looked up at a cab that has been removed.
+- Code cleaned up.
+
 ## Support
 - https://buymeacoffee.com/rexshack
 - https://rexshack.tebex.store

@@ -146,3 +146,8 @@ The separate resource rsg-taxijob is now part of rsg-taxi. Remove `rsg-taxijob` 
 
 ## 1.5.1: cab engine
 The company cab's engine now starts when the driver sits down, and when they accelerate with the engine off (not when the tank is empty or the cab is wrecked).
+
+## 1.6.1: fixes
+
+- A booking is no longer looked up at a cab that has been removed.
+- Code cleaned up.
