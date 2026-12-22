@@ -256,6 +256,36 @@ CreateThread(function() -- hides the meter behind the pause menu
     end
 end)
 
+---------------------------------------------------------------- engine
+-- The cab is made by the server and the game does not always start its engine by itself, so it is started here: when the
+-- driver sits down, and when they accelerate with the engine off. An empty or wrecked cab stays off.
+local function startEngine(veh)
+    local fuel = tonumber(Entity(veh).state.fuel)
+    if (fuel and fuel <= 0) or GetVehicleEngineHealth(veh) <= 0 then return end
+    SetVehicleNeedsToBeHotwired(veh, false)
+    SetVehicleUndriveable(veh, false)
+    SetVehicleEngineOn(veh, true, false, false)
+end
+
+CreateThread(function()
+    local tries = 0
+    while true do
+        local wait, veh = 500, cab()
+        if atWheel(veh) then
+            wait = 200
+            if GetIsVehicleEngineRunning(veh) then
+                tries = 15 -- started; from now on the driver may switch it off
+            elseif tries < 15 or IsControlPressed(0, 71) then -- 71: accelerate
+                tries = tries + 1
+                startEngine(veh)
+            end
+        else
+            tries = 0
+        end
+        Wait(wait)
+    end
+end)
+
 ---------------------------------------------------------------- depot
 local function hire() call('hire') end
 local function startShift() call('start') end

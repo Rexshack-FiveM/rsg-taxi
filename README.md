@@ -65,3 +65,6 @@ The limousine could never be booked because its driver used a ped model that doe
 
 ## 1.5.0: taxi driver job included
 The separate resource rsg-taxijob is now part of rsg-taxi. Remove `rsg-taxijob` from your resources folder and server.cfg: running both gives two depots. Its settings moved to `shared/driver.lua` (`Config.Driver`), its Discord entries to the channel `taxi`, and its exports `IsOnShift` and `GetDrivers` to rsg-taxi. Needs rsg-core 2.11.3 or newer.
+
+## 1.5.1: cab engine
+The company cab's engine now starts when the driver sits down, and when they accelerate with the engine off (not when the tank is empty or the cab is wrecked).
