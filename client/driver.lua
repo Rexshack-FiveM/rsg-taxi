@@ -346,7 +346,7 @@ if Cfg.Command then
 end
 
 if Config.PlayerDrivers then
-    RegisterCommand(Cfg.Rides.AcceptCommand, function() if state then call('accept') end end, false)
+    RegisterCommand(Cfg.Rides.AcceptCommand, function() if state and not IsNuiFocused() then call('accept') end end, false)
     RegisterKeyMapping(Cfg.Rides.AcceptCommand, L('key_accept'), 'keyboard', Cfg.Rides.AcceptKey)
 end
 
