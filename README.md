@@ -53,6 +53,9 @@ From the driver job: new drivers (`Config.Driver.LogHire`), the end of every shi
 
 - The close button has a label. New text key `close`.
 
+## Reputation (1.6.0)
+Every finished fare or phone booking gives a driver 2 points. This is honest work, so it raises the Citizen reputation when rsg-reputation is running. Change it with `Config.Driver.Reputation`.
+
 ## Support
 - https://buymeacoffee.com/rexshack
 - https://rexshack.tebex.store

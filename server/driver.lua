@@ -110,6 +110,16 @@ end
 -- or ended.
 local function report(passenger, what, info) Taxi.Report(passenger, what, info or {}) end
 
+-- Honest work: reputation through rsg-reputation when it runs. In its own thread, so the job never waits for it.
+local function addReputation(src, points)
+    local track = Cfg.Reputation and Cfg.Reputation.track
+    if not track or (points or 0) <= 0 or GetResourceState('rsg-reputation') ~= 'started' then return end
+    CreateThread(function()
+        local ok, err = pcall(function() exports['rsg-reputation']:Add(src, track, points, 'job_taxi') end)
+        if not ok then print(('^1[rsg-taxi] reputation failed: %s^0'):format(err)) end
+    end)
+end
+
 local function closeOffer(passenger)
     local o = offers[passenger]
     offers[passenger] = nil
@@ -151,6 +161,7 @@ local function closeRide(src, s, reason)
     if earned > 0 then
         s.done, s.total = s.done + 1, s.total + earned
         notify(src, 'ride_paid', 'success', 'money', earned)
+        if share == 0.0 then addReputation(src, Cfg.Reputation and Cfg.Reputation.ride) end -- only when the passenger got there
     end
     report(r.passenger, 'ended', { reason = reason, refund = refund, completed = share == 0.0, driver = src, earned = earned })
 end
@@ -388,6 +399,7 @@ Callback.register('dropped', function(src)
             { name = 'Fare', value = '$' .. fare }, { name = 'Tip', value = '$' .. tip }, { name = 'In a row', value = tostring(s.streak) } } })
     end
     notify(src, 'fare_paid', 'success', 'money', fare, tip)
+    addReputation(src, Cfg.Reputation and Cfg.Reputation.fare)
     send(src, s)
     return { ok = true }
 end)

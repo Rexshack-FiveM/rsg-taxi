@@ -6,7 +6,7 @@
 A taxi service with an AI driver and a taxi driver job for players. The passenger books from the Taxi app in rsg-phone, and a driver (a player on a shift, or an NPC) picks them up and drives them to the chosen destination. The server owns the money and the booking; the client only drives the vehicle.
 
 ## Requirements
-rsg-core 2.11.3 or newer (job `taxi`), rsg-inventory (phone item check). Optional for the driver job: rsg-target (without it a marker and the E key are used), rsg-fuel, rsg-economy, rsg-anticheat. rsg-phone for the Taxi app and the mailed receipt (the receipt is skipped when rsg-phone is not running).
+rsg-core 2.11.3 or newer (job `taxi`), rsg-inventory (phone item check). Optional for the driver job: rsg-target (without it a marker and the E key are used), rsg-fuel, rsg-economy, rsg-anticheat, rsg-reputation. rsg-phone for the Taxi app and the mailed receipt (the receipt is skipped when rsg-phone is not running).
 
 ## Files
 `client/main.lua` and `server/main.lua` hold the booking and the AI ride, `client/driver.lua` and `server/driver.lua` the driver job. The two server files share the table `Taxi`. The page has the booking screen (`html/app.js`) and the driver's meter (`html/meter.js`).
@@ -50,6 +50,12 @@ The passenger pays from the first account in `PayFrom` that can pay all of it. T
 - With the default settings a ride pays roughly $30 to $60. The wage per payday is set in rsg-economy `Config.Payroll.Wages.taxi`.
 - After `Trip.longAfter` fares in a row, longer rides (up to `Trip.longMax` metres) are offered too.
 
+## Reputation
+Needs rsg-reputation (optional: without it the job works the same and gives no reputation). The points go to its Citizen track and show in its history. Its daily limit of 250 points a track applies to all sources together.
+- Dispatch customer brought to the destination: `fare` (2).
+- Phone booking brought to the destination: `ride` (2). A ride that ends early gives none.
+Points are only given after the pay went through. Change them in `Config.Driver.Reputation`, or set it to `false` for none.
+
 ## Configuration
 `shared/config.lua`:
 | Option | Purpose |
@@ -76,6 +82,7 @@ Driver job, `shared/driver.lua` (all under `Config.Driver`):
 | `Depot`, `DepotDistance`, `Bays` | Where players sign up and where cabs appear (a bay with a vehicle within 3 m is skipped) |
 | `Cab`, `Blip`, `UseTarget`, `Command` | Cab model, plate letters and fuel; depot blip; rsg-target; shift command |
 | `Fare`, `PayTo`, `Tip` | Pay (see above) |
+| `Reputation` | Reputation points (see above) |
 | `Pickup`, `Trip` | Distances of the customers and rides on offer |
 | `PickupRadius`, `DropRadius` | How close the cab must stop |
 | `NextFareSeconds`, `PickupTimeout`, `TripTimeout`, `LeaveSeconds`, `IdleSeconds`, `StartCooldown` | Timers in seconds |

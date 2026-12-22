@@ -27,6 +27,13 @@ Config.Driver.Command = 'taxishift' -- starts a shift at the depot, ends it anyw
 Config.Driver.Fare = { base = 10, perKm = 8, routeFactor = 1.35 }
 Config.Driver.PayTo = 'cash'     -- 'cash' or 'bank'
 
+-- Reputation for honest work (needs rsg-reputation; its daily limits apply). false for none; 0 switches one part off.
+Config.Driver.Reputation = {
+    track = 'citizen',
+    fare = 2,  -- a dispatch customer brought to the destination
+    ride = 2,  -- a phone booking brought to the destination
+}
+
 -- The tip starts at base and grows by perFare for every fare completed in a row, up to maxStreak fares.
 -- It then shrinks during the ride. Every loss is a share of the starting tip (0.03 = 3%), as in the game.
 Config.Driver.Tip = {
