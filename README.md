@@ -30,6 +30,10 @@ See DOCS.md for details.
 Uses the shared webhook system of rsg-core, channel `taxi`. Set `set rsg_webhook_taxi "https://discord.com/api/webhooks/..."` (or the default `set rsg_webhook`) in server.cfg. Nothing is sent until a webhook is set.
 Each paid ride when it ends: distance, fare, refund, account and how it ended. Turn it off with `Config.LogRides = false`.
 
+## 1.3.1: fixes
+
+- The close button has a label. New text key `close`.
+
 ## Support
 - https://buymeacoffee.com/rexshack
 - https://rexshack.tebex.store

@@ -48,5 +48,6 @@
   "receipt_subject": "Taxibon",
   "receipt_body": "Taxirit van %s km. Tarief: $%s. Bedankt voor het meerijden.",
   "carpark_pickup": "Je bent in een parkeergarage. Je taxi wacht %s m verderop op straat. Volg de route op je kaart.",
-  "carpark_dropoff": "Die plek ligt in een parkeergarage. De taxi zet je af op de dichtstbijzijnde straat."
+  "carpark_dropoff": "Die plek ligt in een parkeergarage. De taxi zet je af op de dichtstbijzijnde straat.",
+  "close": "Sluiten"
 }

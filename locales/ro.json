@@ -48,5 +48,6 @@
   "receipt_subject": "Chitanță taxi",
   "receipt_body": "Cursă de taxi de %s km. Tarif: $%s. Mulțumim că ai călătorit cu noi.",
   "carpark_pickup": "Ești într-o parcare. Taxiul te va aștepta pe stradă, la %s m. Urmează ruta de pe hartă.",
-  "carpark_dropoff": "Acel punct este într-o parcare. Taxiul te va lăsa pe cea mai apropiată stradă."
+  "carpark_dropoff": "Acel punct este într-o parcare. Taxiul te va lăsa pe cea mai apropiată stradă.",
+  "close": "Închide"
 }

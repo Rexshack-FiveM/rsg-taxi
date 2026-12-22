@@ -48,5 +48,6 @@
   "receipt_subject": "Recibo do táxi",
   "receipt_body": "Corrida de táxi de %s km. Tarifa: $%s. Obrigado por viajar conosco.",
   "carpark_pickup": "Você está em um estacionamento. Seu táxi vai esperar na rua, a %s m. Siga a rota no mapa.",
-  "carpark_dropoff": "Esse ponto fica dentro de um estacionamento. O táxi vai deixar você na rua mais próxima."
+  "carpark_dropoff": "Esse ponto fica dentro de um estacionamento. O táxi vai deixar você na rua mais próxima.",
+  "close": "Fechar"
 }

@@ -2,7 +2,7 @@ fx_version 'cerulean'
 game 'gta5'
 name 'rsg-taxi'
 author 'RexShack'
-version '1.3.0'
+version '1.3.1'
 repository 'https://github.com/Rexshack-FiveM/rsg-taxi'
 description 'RSG taxi for FiveM for GTA V Enhanced: book an AI taxi from the phone and ride to a destination chosen on the map'
 shared_scripts { '@rsg-core/shared/locale.lua', '@rsg-core/shared/callback.lua', 'shared/config.lua' }

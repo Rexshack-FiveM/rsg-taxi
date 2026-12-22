@@ -43,7 +43,7 @@ function toast(key) {
 
 function header() {
   return h('div', { class: 'head' }, h('div', { class: 'logo', text: '🚕' }), h('h2', { text: t('title') }),
-    h('button', { class: 'btn small', text: '✕', onclick: () => post('close') }))
+    h('button', { class: 'btn small', text: '✕', title: t('close'), ariaLabel: t('close'), onclick: () => post('close') }))
 }
 
 function field(label, value) {

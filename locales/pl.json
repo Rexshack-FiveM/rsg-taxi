@@ -48,5 +48,6 @@
   "receipt_subject": "Paragon za taksówkę",
   "receipt_body": "Przejazd taksówką: %s km. Opłata: $%s. Dziękujemy za wspólną podróż.",
   "carpark_pickup": "Jesteś na parkingu wielopoziomowym. Taksówka poczeka na ulicy %s m dalej. Podążaj trasą na mapie.",
-  "carpark_dropoff": "To miejsce jest na parkingu. Taksówka wysadzi cię na najbliższej ulicy."
+  "carpark_dropoff": "To miejsce jest na parkingu. Taksówka wysadzi cię na najbliższej ulicy.",
+  "close": "Zamknij"
 }

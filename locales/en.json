@@ -48,5 +48,6 @@
   "receipt_subject": "Taxi receipt",
   "receipt_body": "Taxi ride of %s km. Fare: $%s. Thank you for riding with us.",
   "carpark_pickup": "You are in a car park. Your taxi will wait on the street %s m away. Follow the route on your map.",
-  "carpark_dropoff": "That spot is inside a car park. The taxi will drop you at the nearest street."
+  "carpark_dropoff": "That spot is inside a car park. The taxi will drop you at the nearest street.",
+  "close": "Close"
 }

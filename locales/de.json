@@ -48,5 +48,6 @@
   "receipt_subject": "Taxiquittung",
   "receipt_body": "Taxifahrt über %s km. Fahrpreis: $%s. Danke, dass du mit uns gefahren bist.",
   "carpark_pickup": "Du bist in einem Parkhaus. Dein Taxi wartet %s m entfernt auf der Straße. Folge der Route auf deiner Karte.",
-  "carpark_dropoff": "Dieser Ort liegt in einem Parkhaus. Das Taxi setzt dich an der nächsten Straße ab."
+  "carpark_dropoff": "Dieser Ort liegt in einem Parkhaus. Das Taxi setzt dich an der nächsten Straße ab.",
+  "close": "Schließen"
 }
