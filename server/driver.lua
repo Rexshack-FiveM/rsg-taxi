@@ -286,10 +286,10 @@ local function endShift(src, reason, now)
     if not s then return false end
     if s.ride then closeRide(src, s, 'driver') end
     shifts[src] = nil
+    TriggerClientEvent('rsg-taxi:client:shiftEnded', src) -- also at the character screen, where the player stays connected
     if now then
         removeCab(s.cab)
     else
-        TriggerClientEvent('rsg-taxi:client:shiftEnded', src)
         notify(src, reason, reason == 'shift_ended' and 'success' or 'warn')
         if s.done > 0 then notify(src, 'shift_summary', 'info', 'money', s.done, s.total) end
         SetTimeout(6000, function() removeCab(s.cab) end)

@@ -218,7 +218,7 @@ CreateThread(function()
 end)
 
 AddEventHandler('rsg-core:server:playerUnloaded', function(src)
-    settle(src, 'logout')
+    ended(src, 'logout') -- the player stays connected, so their game has to hear it
     stamps[src] = nil
 end)
 
