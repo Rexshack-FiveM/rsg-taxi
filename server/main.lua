@@ -204,10 +204,10 @@ CreateThread(function()
         Wait(5000)
         local now = os.time()
         for src, r in pairs(rides) do
-            local d = player(src)
-            if not d then
+            local dead = core:IsDead(src) -- nil without a character
+            if dead == nil then
                 rides[src] = nil
-            elseif d.metadata.dead then
+            elseif dead then
                 ended(src, 'died')
             -- server/driver.lua keeps its own time limits for a dispatched ride
             elseif not r.dispatch and (now - r.created > Config.MaxRideSeconds or (r.state == 'pickup' and now - r.created > Config.PickupTimeout + 30)) then

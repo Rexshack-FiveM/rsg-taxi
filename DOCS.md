@@ -151,3 +151,8 @@ The company cab's engine now starts when the driver sits down, and when they acc
 
 - A booking is no longer looked up at a cab that has been removed.
 - Code cleaned up.
+
+## 1.6.3: fixes
+
+- The check on running rides no longer copies the whole character record.
+- Code cleaned up.

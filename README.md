@@ -61,6 +61,11 @@ Every finished fare or phone booking gives a driver 2 points. This is honest wor
 - A booking is no longer looked up at a cab that has been removed.
 - Code cleaned up.
 
+## 1.6.3: fixes
+
+- The check on running rides no longer copies the whole character record.
+- Code cleaned up.
+
 ## Support
 - https://buymeacoffee.com/rexshack
 - https://rexshack.tebex.store

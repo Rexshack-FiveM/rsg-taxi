@@ -123,9 +123,9 @@ local function setDest(x, y, label)
     if gap > Config.MaxRoadGap then notify(L('err_no_road'), 'error') return false end
     -- A spot inside a car park: the taxi drops the player at the nearest open-air road.
     if Config.CarPark.Enabled and covered(node) then
-        local open = openRoad(node, Config.MaxRoadGap)
-        if open then
-            node = open
+        local outside = openRoad(node, Config.MaxRoadGap)
+        if outside then
+            node = outside
             notify(L('carpark_dropoff'), 'info', 'car')
         end
     end
