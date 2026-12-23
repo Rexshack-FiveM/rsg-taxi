@@ -66,6 +66,9 @@ Every finished fare or phone booking gives a driver 2 points. This is honest wor
 - The check on running rides no longer copies the whole character record.
 - Code cleaned up.
 
+## 1.7.0: job centre
+With rsg-jobcentre running, signing up sends an application, and finished work counts for the weekly job report. Without it everything works as before. Requires rsg-core 2.16.0.
+
 ## Support
 - https://buymeacoffee.com/rexshack
 - https://rexshack.tebex.store

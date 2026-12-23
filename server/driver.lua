@@ -112,6 +112,7 @@ local function report(passenger, what, info) Taxi.Report(passenger, what, info o
 
 -- Honest work: reputation through rsg-reputation when it runs. In its own thread, so the job never waits for it.
 local function addReputation(src, points)
+    Employment.Work(src, Cfg.Job, points) -- counts for the weekly job report of rsg-jobcentre
     local track = Cfg.Reputation and Cfg.Reputation.track
     if not track or (points or 0) <= 0 or GetResourceState('rsg-reputation') ~= 'started' then return end
     CreateThread(function()
@@ -317,6 +318,7 @@ Callback.register('hire', function(src)
     if not Cfg.OpenHiring then return fail('err_closed') end
     if core:IsDead(src) or not atDepot(src) then return fail('err_depot') end
     if core:HasJob(src, Cfg.Job) then return fail('err_switch') end
+    if Employment.Apply(src, Cfg.Job) then return { ok = true } end -- rsg-jobcentre decides who gets the job
     if core:JobLimitReached(src, Cfg.Job) then return fail('err_limit') end
     if not core:SetJob(src, Cfg.Job, Cfg.Grade) then return fail('err_generic') end
     if Cfg.LogHire then core:Log('taxi', 'hire', { src = src, title = 'Hired as a taxi driver', level = 'info' }) end
