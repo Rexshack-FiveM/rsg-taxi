@@ -154,7 +154,7 @@ local function closeRide(src, s, reason)
     local refund = math.floor(r.fare * share)
     local earned = r.fare - refund
     if earned > 0 and not core:AddMoney(src, Cfg.PayTo, earned, 'transfer:taxi') then earned, refund = 0, r.fare end -- the driver is gone
-    if refund > 0 and not core:AddMoney(r.passenger, r.account, refund, 'refund:taxi') then
+    if refund > 0 and not core:AddMoney(r.passenger, r.account, refund, 'transfer:taxi_back') then
         -- The passenger is gone: the driver gets the whole fare.
         if core:AddMoney(src, Cfg.PayTo, refund, 'transfer:taxi') then earned = earned + refund end
         refund = 0

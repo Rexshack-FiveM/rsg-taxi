@@ -159,3 +159,9 @@ The company cab's engine now starts when the driver sits down, and when they acc
 
 ## 1.7.0: job centre
 With rsg-jobcentre running, signing up sends an application, and finished work counts for the weekly job report. Without it everything works as before. Requires rsg-core 2.16.0.
+
+## 1.7.2: economy
+The refund of a ride with a player as the driver uses `transfer:taxi_back`, because the fare was a transfer. The AI taxi still uses `refund:taxi`.
+
+## 1.7.3: automatic balance
+The price of the AI taxi does not follow the automatic balance of rsg-economy 1.4.0, which can change what taxi drivers earn from their customers.

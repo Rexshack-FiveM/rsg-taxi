@@ -47,7 +47,7 @@ local function plan(src, x, y, classIndex)
     local p = Config.Pricing
     local km = dist * p.routeFactor / 1000.0
     local fare = math.ceil((p.base + p.perKm * km) * class.multiplier)
-    fare = Economy.Price('fare', math.max(p.min, math.min(p.max, fare)))
+    fare = Economy.Price('fare', math.max(p.min, math.min(p.max, fare)), 'cost')
     return { data = d, dist = dist, km = km, fare = fare }
 end
 
